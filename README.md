@@ -12,6 +12,8 @@ search and favorites, on the clipboard's own paper.
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/clipwise.svg)](https://polyfill.doomods.com/mod/clipwise)
 
+[![MLVScan Clipwise.dll](https://mlvscan.com/attestations/att_epde6xdw-K7Zf6Nntlx-ZdQr/badge.svg)](https://mlvscan.com/attestations/att_epde6xdw-K7Zf6Nntlx-ZdQr)
+
 ![Clipwise](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/header.jpg)
 
 ## What you get
