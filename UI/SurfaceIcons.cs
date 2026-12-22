@@ -151,6 +151,33 @@ namespace Clipwise.UI
             return made;
         }
 
+        /// <summary>Hand one row's picture to the record's page, which has a store of its own. Each is converted once.</summary>
+        internal static void SupplyRecord(SurfaceHandle record, View view, string itemId)
+        {
+            if (record == null || view == null || string.IsNullOrEmpty(itemId) || _recorded.Contains(itemId)) return;
+
+            foreach (Row row in view.Rows)
+            {
+                if (row == null || !string.Equals(row.ItemId, itemId, StringComparison.Ordinal)) continue;
+
+                Sprite icon = row.Item != null ? row.Item.Icon : null;
+                if (icon == null) icon = row.Facts?.Icon;
+                byte[] png = icon != null ? Encode(icon) : null;
+                if (png == null || png.Length == 0)
+                {
+                    Core.LogDebug("[Clipwise] the record of '" + itemId + "' has no picture yet.");
+                    return;
+                }
+
+                record.Image(Prefix + itemId, png);
+                _recorded.Add(itemId);
+                return;
+            }
+        }
+
+        /// <summary>The item ids whose picture the record's page already has.</summary>
+        private static readonly HashSet<string> _recorded = new HashSet<string>(StringComparer.Ordinal);
+
         /// <summary>Whether this item's picture is in the store, so the page can draw a letter instead of an empty
         /// box. Answered before the page builds - <see cref="Supply"/> runs between the mount and the first
         /// render, so a row's answer is already true or already false by the time it is asked for.</summary>

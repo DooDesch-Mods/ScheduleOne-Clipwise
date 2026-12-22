@@ -24,19 +24,6 @@
   following the pointer.
 */
 
-const $ = (id) => document.getElementById(id);
-
-/** The text in the player's language, from Localization/<code>.json in this bundle. The English text is the key. */
-const say = (text, ...values) => t(text, ...values);
-
-/** How many letters wide a text is. The widths below are estimated per letter, and a Chinese or Japanese sign is
-    about twice as wide as a Latin one. */
-function letters(text) {
-  let n = 0;
-  for (const c of String(text || '')) n += c.charCodeAt(0) >= 0x2e80 ? 1.9 : 1;
-  return n;
-}
-
 /*
   THE GRID IS VANILLA'S GRID, MEASURED, NOT DIVIDED OUT OF THE ROOM.
 
@@ -334,25 +321,6 @@ function compare(a, b) {
 }
 
 /** First letter up, and nothing else touched. */
-function cap(text) {
-  const s = String(text || '');
-  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-}
-
-function el(kind, cls, text) {
-  const node = document.createElement(kind);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function img(cls, src) {
-  const node = document.createElement('img');
-  node.className = cls;
-  node.src = src;
-  return node;
-}
-
 /* ---- the two pages --------------------------------------------------------------------------------------- */
 
 /*
@@ -643,10 +611,6 @@ function filterDefs() {
   return out;
 }
 
-function dchipWidth(label) {
-  return Math.round(letters(label) * 7.5) + 25;
-}
-
 function renderDock() {
   const box = $('fx');
   box.replaceChildren();
@@ -790,13 +754,20 @@ function setClass(node, name) {
   pointer crosses five tiles in that second. Answering each one in turn meant five seconds of frozen screen for
   a flick of the wrist, and the four records in the middle were never on screen long enough to be read.
 
-  So the pointer's position is remembered and the sheet catches up once, a fraction of a second later. A sweep
-  across the grid costs ONE rebuild instead of one per tile, and the only thing given up is that the record
-  arrives a tenth of a second after the pointer does - which is what a tooltip does everywhere else.
+  So the pointer's position is remembered and the sheet catches up once the pointer rests on a tile. A sweep
+  across the grid costs one rebuild instead of one per tile, and on the pad that one is the record's own small
+  page - see renderSheet.
 */
-const HOVER_MS = 90;
+const HOVER_MS = 45;
+const HOVER_SOLO_MS = 90;
 let hoverTimer = 0;
 let hoverWant = null;
+
+/** Starts the wait over, so nothing is drawn while the pointer is still crossing tiles. */
+function waitForRest() {
+  if (hoverTimer) clearTimeout(hoverTimer);
+  hoverTimer = setTimeout(hoverCatchUp, solo() ? HOVER_SOLO_MS : HOVER_MS);
+}
 
 function showRecord(row, slot) {
   if (closing) return;
@@ -814,7 +785,7 @@ function showRecord(row, slot) {
 
   // The LAST tile the pointer was on wins. Nothing is written here at all - see hoverCatchUp.
   hoverWant = { row: row, slot: at, gone: false };
-  if (!hoverTimer) hoverTimer = setTimeout(hoverCatchUp, HOVER_MS);
+  waitForRest();
 }
 
 /*
@@ -840,7 +811,7 @@ function leaveRecord(slot) {
   else if (shownAt !== at) return;
 
   hoverWant = { row: shown, slot: at, gone: true };
-  if (!hoverTimer) hoverTimer = setTimeout(hoverCatchUp, HOVER_MS);
+  waitForRest();
 }
 
 function hoverCatchUp() {
@@ -890,12 +861,12 @@ function hoverPaint(record) {
   // off the screen without giving its node the resting class back - see hideTip.
   if (slipAt && slipAt !== shownAt) {
     const before = tipAt[slipAt];
-    if (before) setClass(before.node, 'tip');
+    if (before && before.node) setClass(before.node, 'tip');
     slipAt = 0;
   }
 
   const now = tipAt[shownAt];
-  if (now && view.tips !== false && shown && shown !== ANY) {
+  if (now && now.node && view.tips !== false && shown && shown !== ANY) {
     fillTip(now.node, shown, now.col);
     slipAt = shownAt;
   }
@@ -904,29 +875,6 @@ function hoverPaint(record) {
   // tile's own line, which is the half that answers "which one is this" - and it is also the cheaper half: the
   // record was a second full page rebuild on top of this one, for every tile the pointer settled on.
   if (record && !solo()) renderSheet();
-}
-
-/** One "LABEL value" line, and only when there is a value. A record that promises a field and shows nothing
-    under it is worse than a shorter record. */
-function fact(box, key, value) {
-  if (value === null || value === undefined || value === '') return;
-  const line = el('div', 'fact');
-  line.appendChild(el('span', 'fact-k', key));
-  line.appendChild(el('span', 'fact-v', String(value)));
-  box.appendChild(line);
-}
-
-function money(n) {
-  const v = Number(n) || 0;
-  if (v <= 0) return '';
-  return '$' + (Math.round(v * 100) / 100);
-}
-
-function hours(n) {
-  const v = Number(n) || 0;
-  // "12 h", with the space: the number is written in the hand and the unit is printed, so they are two marks
-  // rather than one word.
-  return v > 0 && v < 2000000000 ? v + ' h' : '';
 }
 
 /** "Tier 4 - Breed to Seed Strains", or whichever half of it exists. */
@@ -956,163 +904,6 @@ function restLine(row) {
 }
 
 /*
-  THE INITIALS OF A NAME, for a seed whose picture has not arrived.
-
-  Two letters, because one is not a name and three do not fit a tile. Words first - "Purple Kush" is PK - and
-  the first two letters of a single word otherwise. Upper case: this stands in for a picture, not for the name
-  written out, and the name is on the facing sheet anyway.
-*/
-function initials(name) {
-  const words = String(name || '').trim().split(/\s+/).filter((w) => w);
-  if (words.length === 0) return '?';
-  if (words.length === 1) return words[0].substring(0, 2).toUpperCase();
-  return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase();
-}
-
-/** The vial, or the frame with the letter in it when there is no item to show a picture of. Smaller in the
-    resting card, where it shares a line instead of heading a record. */
-function budNode(row, any, rest) {
-  if (any) return el('div', 'rec-any', 'X');
-  const small = rest ? ' small' : '';
-  if (row.icon === false) return el('div', 'rec-mark' + small, initials(row.name || row.id));
-  return img('rec-bud' + small, 's1://icon/' + row.id);
-}
-
-/** The head block every state shares: picture, name, one line under it. In the resting card the name is
-    written smaller, because it shares the block with the line that says which field it belongs to.
-
-    ANSWERS THE NAME'S COLUMN, not the block: the effect pills are written under the name and have to start
-    where it does, which they cannot do from outside it. */
-function recTop(box, row, any, sub, rest) {
-  const top = el('div', 'rec-top' + (rest ? ' spaced' : ''));
-  top.appendChild(budNode(row, any, rest));
-
-  const id = el('div', 'rec-id');
-  const wide = letters(row && (row.name || row.id));
-  const name = 'rec-name' + (wide > 23 ? ' longer' : rest ? ' small' : wide > 17 ? ' long' : '') + (any ? ' dim' : '');
-  id.appendChild(el('div', name, any ? say((row && row.name) || 'Any') : (row.name || row.id)));
-  if (sub) id.appendChild(el('div', 'rec-sub', sub));
-  top.appendChild(id);
-
-  // ONLY IN THE RESTING CARD. On the record it hung in the far top corner of the sheet, a gold mark with
-  // nothing beside it - the grid already stars the tile the pointer is on, and saying it twice on one screen
-  // reads as a stray. In the resting card it belongs: that block is the state of the field, and whether the
-  // field's own seed is a favourite is part of it.
-  if (rest && !any && row.fav) top.appendChild(img('rec-star', 'star.png'));
-
-  box.appendChild(top);
-  return id;
-}
-
-/** The two parents of a cross, as the mod wrote them: "A x B". A vanilla seed has no note and gets no cells. */
-function crossNode(box, note) {
-  if (!note) return;
-
-  const parts = String(note).split(/\s+[xX]\s+/);
-  if (parts.length !== 2) { fact(box, say('CROSS'), note); return; }
-
-  const row = el('div', 'cross');
-
-  const a = el('div', 'parent');
-  a.appendChild(el('div', 'parent-k', say('PARENT')));
-  a.appendChild(el('div', 'parent-v', parts[0]));
-  row.appendChild(a);
-
-  row.appendChild(el('div', 'cross-x', 'x'));
-
-  const b = el('div', 'parent');
-  b.appendChild(el('div', 'parent-k', say('PARENT')));
-  b.appendChild(el('div', 'parent-v', parts[1]));
-  row.appendChild(b);
-
-  box.appendChild(row);
-}
-
-/** BUDS / TIME / VALUE / TIER, in four equal cells. A cell with no number says so with a dash rather than
-    disappearing - four cells that move about are harder to read than one that is empty. */
-function cellsNode(box, row) {
-  const cells = el('div', 'cells');
-
-  const four = [
-    [say('BUDS'), row.yield ? String(row.yield) : '-'],
-    [say('TIME'), hours(row.growth) || '-'],
-    [say('VALUE'), money(row.value) || '-'],
-    [say('TIER'), row.tier ? String(row.tier) : '-'],
-  ];
-
-  for (const [k, v] of four) {
-    const cell = el('div', 'cell');
-    cell.appendChild(el('div', 'cell-k', k));
-    cell.appendChild(el('div', 'cell-v', v));
-    cells.appendChild(cell);
-  }
-
-  box.appendChild(cells);
-}
-
-function renderSheet() {
-  const box = $('sheet');
-  box.replaceChildren();
-
-  // ---- hovered: the full record of whatever the pointer is on
-  if (shown && shown !== ANY) {
-    const row = shown;
-    const id = recTop(box, row, false, subLine(row));
-
-    // Chunked in script like every other row of things on this page: there is no flex-wrap here, and a strain
-    // with eight effects would otherwise run off the sheet and be clipped without a mark to say so. Chunked
-    // against the NAME'S column rather than the sheet, because that is where they stand.
-    if (row.effects && row.effects.length) {
-      const room = recRoom();
-      let line = null;
-      let used = 0;
-      for (const e of row.effects) {
-        const w = dchipWidth(e);
-        if (!line || used + w > room) {
-          line = el('div', 'pill-row');
-          id.appendChild(line);
-          used = 0;
-        }
-        line.appendChild(el('span', 'pill', cap(e)));
-        used += w + 6;
-      }
-    }
-
-    box.appendChild(img('rec-rule', 'rule.png'));
-
-    crossNode(box, row.note);
-    cellsNode(box, row);
-
-    // The rest of what is known, under the numbers rather than instead of them. Same rule as ever: no value,
-    // no row - and whatever the registering mod answered goes last, so it cannot push the game's own facts off
-    // the top of the sheet.
-    fact(box, say('PRODUCT'), row.product);
-    fact(box, say('TYPE'), row.drug);
-    fact(box, say('BUY'), money(row.buy));
-    if (row.disc === false) fact(box, say('DISCOVERED'), say('not yet'));
-    for (const extra of row.facts || []) fact(box, extra.k, extra.v);
-    return;
-  }
-
-  // ---- resting, and the Any state, which is the same block with a dashed frame instead of a picture
-  //
-  // Resting says what the FIELD holds, not what the pointer last touched: with nothing hovered the useful
-  // question is "what is this pot set to", and the answer was previously nowhere on the screen.
-  const sel = selected();
-  const isAny = shown === ANY || !sel;
-  const row = isAny ? { name: (view.none && view.none.name) || 'Any' } : sel;
-
-  // Boxed, so it reads as the state of the field rather than as the record of a seed. The frame is empty when
-  // nothing is planted, the same way the Any tile is.
-  const card = el('div', 'rec-card' + (isAny ? ' any' : ''));
-  card.appendChild(el('div', 'rec-head', ownerLine()));
-  recTop(card, row, isAny, isAny ? '' : restLine(row), true);
-  box.appendChild(card);
-
-  box.appendChild(el('div', 'rec-gap', say('Point at a seed to read it here.')));
-}
-
-/*
   "POT 3 IS SET TO", not "SEED IS SET TO".
 
   The field's own label says what KIND of thing is being chosen, which the player can already see - they are
@@ -1122,6 +913,40 @@ function renderSheet() {
 */
 function ownerLine() {
   return say('{0} IS SET TO', String(view.owner || view.title || say('This field')).toUpperCase());
+}
+
+/*
+  THE RECORD IS DRAWN BY A PAGE OF ITS OWN, Assets/record, lying over the second sheet.
+
+  A write to the document rebuilds the page it is written to, all of it. On this page that is every tile in the
+  list, about a tenth of a second, for a few words on the facing sheet - and the pointer asks for new words with
+  every tile it crosses. The record's own page is some thirty boxes, so the list stands still while it changes.
+
+  This page keeps the empty sheet: it is what the record is as tall as.
+*/
+let told = '';
+
+function renderSheet() {
+  const sel = selected();
+  const rest = !shown || shown === ANY;
+  const any = rest && (shown === ANY || !sel);
+  const row = any ? { name: (view.none && view.none.name) || 'Any' } : rest ? sel : shown;
+
+  const box = $('sheet').rect();
+  const text = (any ? '' : row.id) + '\n' + JSON.stringify({
+    row: row,
+    rest: rest,
+    any: any,
+    sub: any ? '' : rest ? restLine(row) : subLine(row),
+    owner: ownerLine(),
+    room: recRoom(),
+    w: Math.round(view.pageRW),
+    h: box ? Math.round(box.height) : 0,
+    paper: !!view.paper,
+  });
+  if (text === told) return;
+  told = text;
+  s1.call('picker.record', text);
 }
 
 /** The row the field is set to, or null. Off the whole list, not the filtered one: what a field holds does not
@@ -1472,13 +1297,14 @@ function grid(box, rows) {
   const close = () => {
     if (!line) return;
     if (ring) line.appendChild(ring);
-    line.appendChild(tip);
+    if (tip) line.appendChild(tip);
   };
 
   const open = () => {
     close();
     line = el('div', 'line');
-    tip = tipNode();
+    // The facing sheet says the name, and filling a slip rebuilds the page - so the pad has none.
+    tip = solo() ? tipNode() : null;
     ring = filtering() ? null : ringNode();
     box.appendChild(line);
     col = 0;
@@ -1500,7 +1326,7 @@ function grid(box, rows) {
     tipAt[slot] = { node: tip, col: col };
 
     // The line's own label, filled only for the TILE the pointer is on.
-    if (view.tips !== false && shown && shown !== ANY && shown.id === row.id && shownAt === slot) {
+    if (tip && view.tips !== false && shown && shown !== ANY && shown.id === row.id && shownAt === slot) {
       fillTip(tip, row, col);
       slipAt = slot;
     }
@@ -1796,6 +1622,9 @@ function centreHead() {
   $('padR').style.width = Math.max(0, back - count) + 'px';
 }
 
+/* Longer than the frame a render is laid out in. */
+const SETTLE_MS = 60;
+
 /* ---- render ---------------------------------------------------------------------------------------------- */
 
 function render() {
@@ -1824,7 +1653,12 @@ function render() {
   renderChips(rows);
   renderRows(rows);
 
-  if (!one) { renderSheet(); renderDock(); }
+  if (one) return;
+  renderDock();
+  renderSheet();
+
+  // Again once this render is laid out: the dock under the record may have grown or shrunk.
+  setTimeout(() => { if (!closing) renderSheet(); }, SETTLE_MS);
 }
 
 /* ---- the fold -------------------------------------------------------------------------------------------- */
@@ -1871,7 +1705,7 @@ function foldSheet(width, done, stepMs) {
     const t = Math.min(1, step / FLIP_STEPS);
     foldAt = width(t);
     page.style.transform = 'scaleX(' + foldAt.toFixed(3) + ')';
-    if (view.paper) s1.call('picker.fold', foldAt.toFixed(3));
+    s1.call('picker.fold', foldAt.toFixed(3));
 
     if (t < 1) return;
     clearInterval(foldTimer);

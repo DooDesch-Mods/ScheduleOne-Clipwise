@@ -4,6 +4,11 @@
   <Import Project="$(MSBuildThisFileDirectory)../Workspace/build/Hardening.props" Condition="Exists('$(MSBuildThisFileDirectory)../Workspace/build/Hardening.props')" />
   <Import Project="$(MSBuildThisFileDirectory)Workspace/build/Hardening.props" Condition="Exists('$(MSBuildThisFileDirectory)Workspace/build/Hardening.props')" />
 
+  <!-- Both pages embed the same style and helpers, which the SDK's duplicate check for default items refuses. -->
+  <PropertyGroup>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+  </PropertyGroup>
+
   <!-- Optional Snitch profiler in Debug builds (no-op when the Snitch host is absent, e.g. CI, which only
        checks out Workspace/lib and not Workspace/build). -->
   <Import Project="$(MSBuildThisFileDirectory)../Workspace/build/Snitch.props" Condition="Exists('$(MSBuildThisFileDirectory)../Workspace/build/Snitch.props')" />
@@ -123,6 +128,16 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets/clipwise/*">
       <LogicalName>Clipwise.Assets.clipwise.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <!-- The record on the second sheet, a page of its own that shares the first one's style, helpers and pictures. -->
+    <EmbeddedResource Include="Assets/record/*">
+      <LogicalName>Clipwise.Assets.record.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Assets/clipwise/app.css;Assets/clipwise/kit.js;Assets/clipwise/rule.png;Assets/clipwise/star.png">
+      <LogicalName>Clipwise.Assets.record.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Assets/clipwise/Localization/*.json">
+      <LogicalName>Clipwise.Assets.record.Localization.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
     <!-- The page's translations. Sideload reads Localization/<code>.json from the bundle. -->
     <EmbeddedResource Include="Assets/clipwise/Localization/*.json">

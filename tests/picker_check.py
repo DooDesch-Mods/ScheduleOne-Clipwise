@@ -85,9 +85,17 @@ def check_chips():
     names = re.findall(r'"([a-z]+)"', labels or "")
     double = sorted({n for n in names if names.count(n) > 1})
     verdict(bool(names) and not double, "one chip per effect", str(len(names)) + " chips, double: " + str(double))
-    over = page("(() => { const s = $('sheet').rect(); const c = document.querySelector('.cells'); "
-                "return c ? Math.round(s.right - c.rect().right) : 'no record'; })()")
-    print("     room between the numbers and the sheet's edge: " + str(over))
+
+
+def check_sweep():
+    """The pointer crosses thirty tiles in a second and a half, then moves slowly from tile to tile."""
+    open_picker()
+    time.sleep(2)
+    for name, step, count in (("fast", 45, 30), ("slow", 250, 8)):
+        page("(() => { const rows = view.rows; let n = 0; const t = setInterval(() => { "
+             "const r = rows[n %% rows.length]; showRecord(r, 2 + n); n++; if (n >= %d) clearInterval(t); }, %d); "
+             "return n; })()" % (count, step))
+        print("     " + name + " sweep: " + " ".join(s1("frames", "2").split()))
 
 
 def check_star():
@@ -135,7 +143,7 @@ def check_away():
     verdict(not is_open(), "putting the clipboard away takes the picker with it")
 
 
-CHECKS = {"paper": check_paper, "chips": check_chips, "star": check_star, "pick": check_pick,
+CHECKS = {"paper": check_paper, "chips": check_chips, "sweep": check_sweep, "star": check_star, "pick": check_pick,
           "escape": check_escape, "away": check_away}
 
 
