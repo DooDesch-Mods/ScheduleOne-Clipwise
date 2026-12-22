@@ -67,7 +67,7 @@ Clipboard.Category("yourname.yourmod", "exotics", "Exotics", sortOrder: 500)
 
 ## Credits
 
-Thanks to **fadestyle** for ideas and a lot of testing.
+Made by DooDesch together with **fadestyle**, who brought ideas and did a lot of testing.
 
 ## Community
 

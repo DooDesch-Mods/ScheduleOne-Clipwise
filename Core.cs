@@ -8,7 +8,7 @@ using Clipwise.Prefs;
 using Clipwise.UI;
 using MelonLoader;
 
-[assembly: MelonInfo(typeof(Clipwise.Core), "Clipwise", DooDesch.ModVersion.Current, "DooDesch", "https://github.com/DooDesch-Mods/ScheduleOne-Clipwise")]
+[assembly: MelonInfo(typeof(Clipwise.Core), "Clipwise", DooDesch.ModVersion.Current, "DooDesch, fadestyle", "https://github.com/DooDesch-Mods/ScheduleOne-Clipwise")]
 [assembly: MelonGame("TVGS", "Schedule I")]
 
 namespace Clipwise
