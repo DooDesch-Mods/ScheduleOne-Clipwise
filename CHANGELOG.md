@@ -5,6 +5,18 @@ All notable changes to Clipwise are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-22
+
+### Added
+
+- Switch between tiles with names and a list with prices. Clipwise remembers your choice.
+
+### Changed
+
+- The seed page matches the rest of the clipboard: same handwriting, bigger pictures, larger text.
+- Open the page and it shows every value of the seed your pot is set to.
+- Favorites come first and no longer show up twice.
+
 ## [1.0.0] - 2026-12-22
 
 First release.
