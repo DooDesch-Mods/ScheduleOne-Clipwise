@@ -82,7 +82,11 @@ namespace Clipwise.Index
                 f.Icon = def.Icon;
                 f.NameIdMismatch = !string.Equals(def.name ?? "", id, StringComparison.OrdinalIgnoreCase);
             }
-            catch { /* a definition that cannot even report its name still gets a row, just an empty one */ }
+            catch (Exception e)
+            {
+                // The row still appears, under the item's ID.
+                Core.WarnThrottled("facts-name", $"Clipwise: '{id}' would not report its name or icon: " + e.Message);
+            }
 
             f.IsModded = ModdedIds().Contains(id);
             f.DisplayName = string.IsNullOrWhiteSpace(f.DisplayName) ? id : f.DisplayName;
@@ -95,7 +99,10 @@ namespace Clipwise.Index
                     f.PurchasePrice = storable.BasePurchasePrice;
                     if (storable.RequiresLevelToPurchase) f.Unlocked = storable.IsUnlocked;
                 }
-                catch { }
+                catch (Exception e)
+                {
+                    Core.WarnThrottled("facts-price", $"Clipwise: '{id}' would not report its shop price, the card leaves it out: " + e.Message);
+                }
             }
 
             ReadPlant(def, f);
@@ -141,7 +148,11 @@ namespace Clipwise.Index
                     if (pd != null)
                     {
                         f.MarketValue = pd.MarketValue;
-                        try { f.DrugType = pd.DrugType.ToString(); } catch { }
+                        try { f.DrugType = pd.DrugType.ToString(); }
+                        catch (Exception e)
+                        {
+                            Core.WarnThrottled("facts-drug", $"Clipwise: '{f.ItemId}' would not report its drug type, the card leaves it out: " + e.Message);
+                        }
 
                         var props = pd.Properties;
                         if (props != null)
@@ -158,7 +169,7 @@ namespace Clipwise.Index
             }
             catch (Exception e)
             {
-                Core.LogDebug($"Clipwise: could not read plant facts for '{f.ItemId}': {e.Message}");
+                Core.WarnThrottled("facts-plant", $"Clipwise: could not read plant facts for '{f.ItemId}', its card stays short: {e.Message}");
             }
         }
 
@@ -172,7 +183,10 @@ namespace Clipwise.Index
                     if (list[i] != null && string.Equals(list[i].ID, pd.ID, StringComparison.OrdinalIgnoreCase))
                         return true;
             }
-            catch { }
+            catch (Exception e)
+            {
+                Core.WarnThrottled("facts-discovered", $"Clipwise: could not tell whether '{pd.ID}' is discovered, showing it as not discovered: " + e.Message);
+            }
             return false;
         }
 

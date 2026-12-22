@@ -47,7 +47,7 @@
     <!-- The two empty spans are what centre the title on the SHEET rather than in the room left over beside
          Back and the count - see centreHead in app.js. Their width is written per render. -->
     <div class="head">
-      <button class="back" id="back">&lt; Back</button>
+      <button class="back" id="back" data-l10n>&lt; Back</button>
       <span class="head-pad" id="padL"></span>
       <span class="head-title" id="title">Seed</span>
       <span class="head-pad" id="padR"></span>
@@ -61,8 +61,8 @@
          No data-typing. The field keeps the caret whenever nothing else holds one, and a caret in a field is
          what stops the GAME seeing keys at all - including the Escape that closes this page. Click to type. -->
     <div class="find-line">
-      <span class="find-label">Search</span>
-      <input class="find" id="find" maxlength="40" placeholder="name, effect, cross...">
+      <span class="find-label" data-l10n>Search</span>
+      <input class="find" id="find" maxlength="40" placeholder="name, effect, cross..." data-l10n>
     </div>
 
     <div class="chips" id="chips"></div>

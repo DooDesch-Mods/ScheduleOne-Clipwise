@@ -2,11 +2,10 @@
   "name": "Clipwise",
   "version_number": "1.0.0",
   "website_url": "https://github.com/DooDesch-Mods/ScheduleOne-Clipwise",
-  "description": "Category tabs, search, filters and tooltips for the management clipboard - and it sorts other mods' seeds on its own.",
+  "description": "Search, favorites and effect filters for the management clipboard's seed picker, with an API for other mods.",
   "dependencies": [
     "LavaGang-MelonLoader-0.7.3",
-    "ifBars-S1API_Forked-3.1.1",
-    "DooDesch-Sideload-1.31.0"
+    "DooDesch-Sideload-1.38.2"
   ],
   "contributors": [
     "DooDesch"

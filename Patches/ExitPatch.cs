@@ -25,4 +25,20 @@ namespace Clipwise.Patches
             return false;
         }
     }
+
+    /// <summary>
+    /// The clipboard put away with the picker still up takes the picker with it. Without this the page stays mounted
+    /// on a clipboard nobody holds, and the next Escape is spent on closing it unseen.
+    /// </summary>
+    [HarmonyPatch(typeof(ManagementInterface), nameof(ManagementInterface.Close))]
+    internal static class ClipboardClosePatch
+    {
+        [HarmonyPostfix]
+        private static void Postfix()
+        {
+            if (!SurfacePicker.IsOpen) return;
+            Core.LogDebug("[Clipwise] the clipboard was put away, closing the picker with it.");
+            SurfacePicker.Close();
+        }
+    }
 }

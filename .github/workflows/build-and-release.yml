@@ -10,8 +10,7 @@ name: Build and Release on Tag
 #                               the Unity modules Clipwise references: CoreModule, UI, UIModule, IMGUIModule,
 #                               TextRenderingModule, InputLegacyModule)
 #       lib/il2cpp/melonloader (MelonLoader, 0Harmony, Il2CppInterop.Runtime, Newtonsoft.Json)
-#       lib/il2cpp/s1api       (S1API.Il2Cpp.MelonLoader.dll - DooDesch.UI builds on S1API's UIFactory)
-#       build/                 (DooDeschUI.props, L10n.props, Hardening.props - linked shared source)
+#       build/                 (L10n.props, Hardening.props - linked shared source)
 #   - Secrets: WORKSPACE_TOKEN (SSH deploy key for that repo), THUNDERSTORE_TOKEN, NEXUSMODS_API_KEY.
 #   - Repo/org variable NEXUS_FILE_GROUP_ID = the Nexus mod's file group id (the Nexus upload job is skipped
 #     until this is set, so GitHub + Thunderstore releases work immediately).
@@ -412,7 +411,7 @@ jobs:
           repo: thunderstore.io
           namespace: DooDesch
           name: Clipwise
-          description: One overlay and one key for every mod's HUD - and it auto-catches mods that grab function keys.
+          description: Search, favorites and effect filters for the management clipboard's seed picker, with an API for other mods.
           version: ${{ needs.build.outputs.version }}
           path: thunderstore-package
           deps: ${{ steps.manifest-deps.outputs.deps }}

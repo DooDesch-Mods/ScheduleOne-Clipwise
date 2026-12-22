@@ -40,9 +40,9 @@
          pinning them by hand is how they drift out of Version.
          Rules: Workspace/docs/RELEASE-PROCESS.md, section "Versioning". -->
     <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
-    <Description>Categories, search and tooltips for the management clipboard's item pickers.</Description>
-    <!-- MSB3277/MSB3245: il2cpp interop transitive refs. CS0436: DooDesch.UI is compiled in as linked source
-         while other DooDesch mod DLLs ship the same public types - the local copy is meant to win. -->
+    <Description>Search, favorites and effect filters for the management clipboard's seed picker.</Description>
+    <!-- MSB3277/MSB3245: il2cpp interop transitive refs. CS0436: linked source other DooDesch mod DLLs
+         ship as well - the local copy is meant to win. -->
     <NoWarn>$(NoWarn);MSB3277;MSB3245;CS0436</NoWarn>
 
     <WorkspaceLibPath Condition="'$(WorkspaceLibPath)' == ''">$(MSBuildThisFileDirectory)../Workspace/lib</WorkspaceLibPath>
@@ -88,10 +88,6 @@
   <Import Project="$(MSBuildThisFileDirectory)Workspace/build/ModVersion.props" Condition="Exists('$(MSBuildThisFileDirectory)Workspace/build/ModVersion.props')" />
 
 
-  <!-- Shared DooDesch.UI in-game design-system layer (tokens, scroll lists, inputs, segmented tabs) - linked source. -->
-  <Import Project="$(MSBuildThisFileDirectory)../Workspace/build/DooDeschUI.props" Condition="Exists('$(MSBuildThisFileDirectory)../Workspace/build/DooDeschUI.props')" />
-  <Import Project="$(MSBuildThisFileDirectory)Workspace/build/DooDeschUI.props" Condition="Exists('$(MSBuildThisFileDirectory)Workspace/build/DooDeschUI.props')" />
-
   <!-- Shared gettext-style localization (DooDesch.Localization.L10n). Resolved via $(WorkspaceLibPath)/.. so the
        SAME line works locally (Workspace = sibling) and in CI (Workspace = subfolder, WorkspaceLibPath via /p:). -->
   <Import Project="$(WorkspaceLibPath)/../build/L10n.props" Condition="Exists('$(WorkspaceLibPath)/../build/L10n.props')" />
@@ -127,6 +123,10 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets/clipwise/*">
       <LogicalName>Clipwise.Assets.clipwise.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <!-- The page's translations. Sideload reads Localization/<code>.json from the bundle. -->
+    <EmbeddedResource Include="Assets/clipwise/Localization/*.json">
+      <LogicalName>Clipwise.Assets.clipwise.Localization.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
 
@@ -175,10 +175,6 @@
       <HintPath>$(GameManagedPath)/Il2CppFishNet.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="S1API.Il2Cpp.MelonLoader">
-      <HintPath>$(WorkspaceLibPath)/il2cpp/s1api/S1API.Il2Cpp.MelonLoader.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(GameManagedPath)/UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
@@ -189,6 +185,10 @@
     </Reference>
     <Reference Include="UnityEngine.UIModule">
       <HintPath>$(GameManagedPath)/UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(GameManagedPath)/UnityEngine.AudioModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- EncodeToPNG, for turning an item's icon into something the surface's page can draw. -->

@@ -68,7 +68,7 @@ namespace Clipwise.Debugging
              && cmd != "cwnamecheck" && cmd != "cwauto" && cmd != "cwreload" && cmd != "cwopen"
              && cmd != "cwtab" && cmd != "cwsearch" && cmd != "cwvanilla" && cmd != "cwrect"
              && cmd != "cwboard" && cmd != "cwpng" && cmd != "cwfield" && cmd != "cwphone"
-             && cmd != "cwshut" && cmd != "cwicons" && cmd != "cwfilter" && cmd != "cwpatches")
+             && cmd != "cwshut" && cmd != "cwpace" && cmd != "cwicons" && cmd != "cwfilter" && cmd != "cwpatches")
                 return false;
 
             // Both SubmitCommand overloads can fire for one submission (the string body calls the list body),
@@ -100,6 +100,12 @@ namespace Clipwise.Debugging
                     case "cwrect": Rects(); break;
                     case "cwboard": Board(); break;
                     case "cwshut": Shut(parts.Length > 1 ? parts[1] : ""); break;
+                    case "cwpace":
+                        float pace = parts.Length > 1 && float.TryParse(parts[1], System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out float asked) ? asked : 1f;
+                        SurfacePicker.SetPace(pace);
+                        Say("Clipwise: the picker moves " + pace + " times slower.");
+                        break;
                     case "cwicons": Icons(parts.Length > 1 ? parts[1] : ""); break;
                     case "cwphone": Phone(); break;
                     case "cwpng": DumpIcons(); break;
@@ -128,6 +134,7 @@ namespace Clipwise.Debugging
               + "  cwfilter status  is Filterwise loaded, is the filter patch active or standing aside\n"
               + "  cwboard      open the real clipboard on the nearest pot, and close it again\n"
               + "  cwshut [slow]  leave the picker the way Escape does ('slow' to photograph the fold)\n"
+              + "  cwpace [n]   play the picker's movements n times slower, to photograph them\n"
               + "  cwfield      report what the pot's seed field holds, and press it for real\n"
               + "  cwvanilla    the game's own option grid, measured\n"
               + "  cwrect       the rects the picker is placed against\n"
@@ -159,7 +166,7 @@ namespace Clipwise.Debugging
                 sb.Append("  ").Append(target).Append("  <-  ").AppendLine(string.Join(", ", mine));
             }
 
-            string[] expected = { "ItemFieldUI.Clicked", "FilterConfigPanel.AddClicked", "FilterConfigPanel.Update", "GameInput.Exit", "Console.SubmitCommand" };
+            string[] expected = { "ItemFieldUI.Clicked", "FilterConfigPanel.AddClicked", "FilterConfigPanel.Update", "GameInput.Exit", "ManagementInterface.Close", "Console.SubmitCommand" };
             int missing = 0;
             foreach (string e in expected)
             {
@@ -569,6 +576,14 @@ namespace Clipwise.Debugging
             var one = pot.TryCast<IConfigurable>();
             if (one == null) { Complain("Clipwise: that pot does not present as IConfigurable."); return; }
             selection.Add(one);
+
+            // The game refuses the clipboard while the phone menu is up; this command skips that check, so it
+            // puts the menu away itself.
+            if (Singleton<Il2CppScheduleOne.UI.GameplayMenu>.InstanceExists && Singleton<Il2CppScheduleOne.UI.GameplayMenu>.Instance.IsOpen)
+            {
+                Singleton<Il2CppScheduleOne.UI.GameplayMenu>.Instance.Close();
+                Say("Clipwise: closed the phone menu first.");
+            }
 
             clipboard.Open(selection, null);
             Say("Clipwise: clipboard open on '" + pot.gameObject.name + "'. Run cwboard again to close it.");

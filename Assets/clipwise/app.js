@@ -26,6 +26,17 @@
 
 const $ = (id) => document.getElementById(id);
 
+/** The text in the player's language, from Localization/<code>.json in this bundle. The English text is the key. */
+const say = (text, ...values) => t(text, ...values);
+
+/** How many letters wide a text is. The widths below are estimated per letter, and a Chinese or Japanese sign is
+    about twice as wide as a Latin one. */
+function letters(text) {
+  let n = 0;
+  for (const c of String(text || '')) n += c.charCodeAt(0) >= 0x2e80 ? 1.9 : 1;
+  return n;
+}
+
 /*
   THE GRID IS VANILLA'S GRID, MEASURED, NOT DIVIDED OUT OF THE ROOM.
 
@@ -134,6 +145,96 @@ let opened = false;
    as a hole in the middle of a 300ms effect - see shut(). */
 let closing = false;
 
+/* ---- sounds and small movements ------------------------------------------------------------------------- */
+
+/** One of the game's own sounds, by the name the mod knows it under - see PickerSounds. */
+function sound(name) { s1.call('picker.sound', name); }
+
+/* How many times slower everything moves. 1, unless the test kit asks for more to photograph a movement. */
+let pace = 1;
+s1.on('picker.pace', (value) => { pace = Number(value) || 1; });
+
+/* One step of a movement. Every movement on this page is a run of inline `transform` writes, because that is the
+   only write the engine answers by repainting a single box - see foldSheet. */
+const STEP_MS = 21;
+
+/** Run `draw(k)` with k from just above 0 to exactly 1 over `ms`, then `done`. */
+function move(ms, draw, done) {
+  const steps = Math.max(2, Math.round(ms / STEP_MS));
+  let step = 0;
+  const timer = setInterval(() => {
+    step++;
+    draw(step / steps);
+    if (step < steps) return;
+    clearInterval(timer);
+    if (done) done();
+  }, STEP_MS * pace);
+}
+
+/** 0 at both ends and 1 in the middle: there and back in one movement. */
+function arc(k) { return Math.sin(Math.PI * k); }
+
+/* The tile the pointer last ticked on. A rebuild raises the pointer's enter again and crossing from the picture
+   onto its star raises another; neither is a new tile. */
+let tickedAt = -1;
+
+function tickFor(slot) {
+  if (tickedAt === slot) return;
+  tickedAt = slot;
+  sound('tick');
+}
+
+/** The star nodes on the page by item id - a starred seed is drawn twice. Thrown away with the grid. */
+let starAt = {};
+
+/** A star that was just set jumps once, on every copy of the seed. */
+function popStar(id) {
+  const nodes = starAt[id];
+  if (!nodes) return;
+  move(190, (k) => {
+    if (starAt[id] !== nodes) return;
+    for (const node of nodes) node.style.transform = k < 1 ? 'scale(' + (1 + 0.8 * arc(k)).toFixed(3) + ')' : '';
+  });
+}
+
+/*
+  THE CHOICE IS CIRCLED, THEN THE PAD FOLDS SHUT.
+
+  The mod writes the choice to the field the moment it is told, so nothing that happens to the movement can lose
+  it, and then keeps the picker up until the fold calls back.
+
+  The ring is already on the tile's line, scaled to nothing - see ringNode - so circling costs two repaints a step
+  and no rebuild.
+*/
+const MARK_MS = 170;
+const MARK_HOLD_MS = 60;
+
+function choose(id, tile, at) {
+  if (closing) return;
+  if (s1.call('picker.choose', id) !== 'ok') return;
+
+  closing = true;
+  dropHover();
+  hideTip(slipAt);
+  sound('mark');
+
+  move(MARK_MS, (k) => {
+    const near = 1 - Math.pow(1 - k, 3);
+    tile.style.transform = k < 1 ? 'scale(' + (1 + 0.12 * arc(k)).toFixed(3) + ')' : '';
+    if (at.ring) {
+      at.ring.style.transform = 'translate(' + at.col * (TILE + TILE_GAP) + 'px, 0px) rotate('
+        + (-70 * (1 - near)).toFixed(1) + 'deg) scale(' + (0.55 + 0.45 * near).toFixed(3) + ')';
+    }
+  }, () => setTimeout(() => { closing = false; shut(); }, MARK_HOLD_MS * pace));
+}
+
+/** The pointer's queued answer is cancelled, not just ignored: it ends in a page rebuild, which would land in the
+    middle of a movement - see hoverCatchUp. */
+function dropHover() {
+  if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = 0; }
+  hoverWant = null;
+}
+
 /* ---- the wire ------------------------------------------------------------------------------------------ */
 
 function load() {
@@ -148,6 +249,7 @@ function load() {
 
   // Opened the way it was left. These are the player's settings, kept on the mod's side.
   sort = view.sort || 0;
+  pace = view.pace || 1;
   f.fav = !!view.onlyFav;
   tierGroups = view.group !== false;
   tierDesc = !!view.dir;
@@ -170,10 +272,16 @@ function remember() {
 
 /* ---- filtering and sorting ------------------------------------------------------------------------------ */
 
-/** Whether this row carries an effect, whatever case either side spelled it in. */
+/** A name with everything taken out that two mods can write differently: "Long faced", "long-faced" and
+    "LongFaced" are one effect. */
+function plain(name) {
+  return String(name || '').toLowerCase().replace(/[\s_'-]+/g, '');
+}
+
+/** Whether this row carries an effect, however either side spelled it. */
 function hasEffect(row, name) {
-  const want = String(name || '').toLowerCase();
-  return (row.effects || []).some((e) => String(e).toLowerCase() === want);
+  const want = plain(name);
+  return (row.effects || []).some((e) => plain(e) === want);
 }
 
 function visible() {
@@ -190,15 +298,16 @@ function visible() {
     // AND, not OR. Ticking two effects asks for a seed that has both - which is the question a breeder is
     // actually holding when they tick the second one.
     //
-    // Matched without regard to case, because the same effect arrives spelled two ways: the game's own rows
-    // report "calming" and a mod that fills the field itself writes "Calming". One chip, either spelling.
+    // Matched without regard to spelling, because the same effect arrives written two ways: the game's own rows
+    // report "long-faced" and a mod that fills the field itself writes "Long faced". One chip, either spelling.
     for (const fx of f.fx) if (!hasEffect(row, fx)) return false;
     for (const tag of f.tags) if ((row.tags || []).indexOf(tag) < 0) return false;
 
     if (!q) return true;
     return (
       (row.name || '').toLowerCase().indexOf(q) >= 0 ||
-      (row.note || '').toLowerCase().indexOf(q) >= 0
+      (row.note || '').toLowerCase().indexOf(q) >= 0 ||
+      (row.effects || []).some((e) => plain(e).indexOf(plain(q)) >= 0)
     );
   });
 
@@ -260,6 +369,9 @@ function shell() {
 
   $('pageL').style.width = left + 'px';
 
+  // On the clipboard both pages lie on the game's own paper and draw none - see PaperSheet on the mod's side.
+  $('pageL').className = 'page left' + (view.paper ? ' bare' : '');
+
   // There is no second sheet in filter mode and no node to write to - see soloShell.
   if (!solo()) $('pageR').style.width = right + 'px';
 }
@@ -311,9 +423,14 @@ function rightRoom() {
   return Math.round(view.pageRW || view.pageW || 420) - PAD_RIGHT;
 }
 
+/** The room inside the record, which scrolls and so keeps the bar's column free like the list does. */
+function sheetRoom() {
+  return rightRoom() - LIST_PAD;
+}
+
 /** The width of the name's column on the facing sheet: the sheet, less the vial standing beside it. */
 function recRoom() {
-  return rightRoom() - BUD_W - BUD_GAP;
+  return sheetRoom() - BUD_W - BUD_GAP;
 }
 
 /** The width a line of tiles is laid out in: the list, less the bare paper the first cell starts with. */
@@ -340,7 +457,7 @@ function gridCols() {
 const CHIP_PAD = 28;
 
 function chipWidth(label) {
-  return Math.round(String(label).length * 7.4) + CHIP_PAD;
+  return Math.round(letters(label) * 7.4) + CHIP_PAD;
 }
 
 function chip(row, label, on, act) {
@@ -363,20 +480,20 @@ function filterChips(rows) {
 
   // BY CLASS IS THE DEFAULT, because that is the order the game's own filter grid uses and the order the
   // headings are. A-Z is the way out of it for somebody who knows the name and not the class.
-  chip(wanted, flat ? 'Sort: A-Z' : 'Sort: class', flat, () => { flat = !flat; });
+  chip(wanted, flat ? say('Sort: A-Z') : say('Sort: class'), flat, () => { flat = !flat; });
 
   // Only while there are headings to fold. Eleven classes over 138 vanilla items is six sheets of scrolling;
   // folded, the same list is an index that fits on one.
   if (!flat) {
     const keys = drawnKeys(rows);
     const shut = keys.length > 0 && keys.every((k) => folded.has(k));
-    chip(wanted, shut ? 'Unfold all' : 'Fold all', shut, () => {
+    chip(wanted, shut ? say('Unfold all') : say('Fold all'), shut, () => {
       for (const k of keys) { if (shut) folded.delete(k); else folded.add(k); }
     });
   }
 
   if (query) {
-    chip(wanted, 'Clear', false, () => {
+    chip(wanted, say('Clear'), false, () => {
       query = '';
       $('find').value = '';
       // A keystroke waiting for its render would otherwise land after this one and type the query back in.
@@ -398,7 +515,7 @@ function renderChips(rows) {
 function seedChips() {
   const wanted = [];
 
-  chip(wanted, 'Favorites', f.fav, () => { f.fav = !f.fav; remember(); });
+  chip(wanted, say('Favorites'), f.fav, () => { f.fav = !f.fav; remember(); });
 
   /*
     THERE IS NO VANILLA/BRED CHIP, AND THAT IS THE POINT OF THE SECTIONS.
@@ -416,16 +533,16 @@ function seedChips() {
   // moment a filter went on, which moved `Favorites` under the pointer - and the row is where a player looks to
   // find out whether a filter IS on, so the one state worth showing is the one that was being hidden.
   const ticked = f.fx.length + f.tags.length;
-  chip(wanted, ticked ? 'Effects ' + ticked : 'Effects', ticked > 0,
+  chip(wanted, ticked ? say('Effects') + ' ' + ticked : say('Effects'), ticked > 0,
        () => { f.fx.length = 0; f.tags.length = 0; });
 
   if (view.hiddenCount || f.hidden) {
-    chip(wanted, 'Hidden (' + (view.hiddenCount || 0) + ')', f.hidden, () => { f.hidden = !f.hidden; });
+    chip(wanted, say('Hidden') + ' (' + (view.hiddenCount || 0) + ')', f.hidden, () => { f.hidden = !f.hidden; });
   }
 
   // Only when something is actually on. A button that does nothing is worse than no button.
   if (f.fav || ticked || query || sort !== 0) {
-    chip(wanted, 'Clear', false, () => {
+    chip(wanted, say('Clear'), false, () => {
       // Emptied in place rather than replaced: the dock hands each chip the array it writes into, and a fresh
       // array would leave the chips of this render pointing at the old one.
       f.fav = false; f.fx.length = 0; f.tags.length = 0;
@@ -496,7 +613,7 @@ function filterDefs() {
   const names = [];
   for (const row of view.rows || []) {
     for (const e of row.effects || []) {
-      if (!names.some((n) => n.toLowerCase() === String(e).toLowerCase())) names.push(e);
+      if (!names.some((n) => plain(n) === plain(e))) names.push(e);
     }
   }
   names.sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1);
@@ -516,7 +633,7 @@ function filterDefs() {
       // getting TWO chips for one question, and ticking either of them answered it. The mod's spelling is the
       // nicer one, so it wins the label; the filter stays on the effect, which is the half that also works for
       // a vanilla seed.
-      const same = out.find((x) => x.label.toLowerCase() === String(t.label).toLowerCase());
+      const same = out.find((x) => plain(x.label) === plain(t.label));
       if (same) { same.label = cap(t.label); continue; }
 
       out.push({ key: 'tag:' + t.id, label: t.label, list: f.tags, value: t.id });
@@ -527,7 +644,7 @@ function filterDefs() {
 }
 
 function dchipWidth(label) {
-  return Math.round(String(label).length * 7.5) + 25;
+  return Math.round(letters(label) * 7.5) + 25;
 }
 
 function renderDock() {
@@ -541,9 +658,9 @@ function renderDock() {
   const on = f.fx.length + f.tags.length;
 
   const head = el('div', 'dock-head');
-  head.appendChild(el('div', 'dock-name', 'Filter by effect'));
+  head.appendChild(el('div', 'dock-name', say('Filter by effect')));
   head.appendChild(el('div', 'dock-fill'));
-  head.appendChild(el('div', 'dock-count', on ? on + ' on' : 'none on'));
+  head.appendChild(el('div', 'dock-count', on ? say('{0} on', on) : say('none on')));
   box.appendChild(head);
 
   const rows = el('div', 'dock-rows');
@@ -693,6 +810,8 @@ function showRecord(row, slot) {
     return;
   }
 
+  tickFor(at);
+
   // The LAST tile the pointer was on wins. Nothing is written here at all - see hoverCatchUp.
   hoverWant = { row: row, slot: at, gone: false };
   if (!hoverTimer) hoverTimer = setTimeout(hoverCatchUp, HOVER_MS);
@@ -813,7 +932,7 @@ function hours(n) {
 /** "Tier 4 - Breed to Seed Strains", or whichever half of it exists. */
 function subLine(row) {
   const bits = [];
-  if (row.tier) bits.push('Tier ' + row.tier);
+  if (row.tier) bits.push(say('Tier {0}', row.tier));
 
   // The category the registering mod NAMED, not its assembly id: `source` is `doodesch.breedtoseed`, and
   // "Breed to Seed Strains" is what that mod calls its own shelf on this very page.
@@ -827,10 +946,10 @@ function subLine(row) {
 /** One line of facts for the resting state - what the field holds, without the full record. */
 function restLine(row) {
   const bits = [];
-  if (row.tier) bits.push('Tier ' + row.tier);
+  if (row.tier) bits.push(say('Tier {0}', row.tier));
   const n = (row.effects || []).length;
-  if (n) bits.push(n + (n === 1 ? ' effect' : ' effects'));
-  if (row.yield) bits.push(row.yield + (row.harvest ? ' ' + row.harvest : ''));
+  if (n) bits.push(n === 1 ? say('1 effect') : say('{0} effects', n));
+  if (row.yield) bits.push(row.yield + (row.harvest ? ' ' + say(row.harvest) : ''));
   const v = money(row.value);
   if (v) bits.push(v);
   return bits.join(' - ');
@@ -869,8 +988,9 @@ function recTop(box, row, any, sub, rest) {
   top.appendChild(budNode(row, any, rest));
 
   const id = el('div', 'rec-id');
-  const name = 'rec-name' + (rest ? ' small' : '') + (any ? ' dim' : '');
-  id.appendChild(el('div', name, any ? (row && row.name) || 'Any' : (row.name || row.id)));
+  const wide = letters(row && (row.name || row.id));
+  const name = 'rec-name' + (wide > 23 ? ' longer' : rest ? ' small' : wide > 17 ? ' long' : '') + (any ? ' dim' : '');
+  id.appendChild(el('div', name, any ? say((row && row.name) || 'Any') : (row.name || row.id)));
   if (sub) id.appendChild(el('div', 'rec-sub', sub));
   top.appendChild(id);
 
@@ -889,19 +1009,19 @@ function crossNode(box, note) {
   if (!note) return;
 
   const parts = String(note).split(/\s+[xX]\s+/);
-  if (parts.length !== 2) { fact(box, 'CROSS', note); return; }
+  if (parts.length !== 2) { fact(box, say('CROSS'), note); return; }
 
   const row = el('div', 'cross');
 
   const a = el('div', 'parent');
-  a.appendChild(el('div', 'parent-k', 'PARENT'));
+  a.appendChild(el('div', 'parent-k', say('PARENT')));
   a.appendChild(el('div', 'parent-v', parts[0]));
   row.appendChild(a);
 
   row.appendChild(el('div', 'cross-x', 'x'));
 
   const b = el('div', 'parent');
-  b.appendChild(el('div', 'parent-k', 'PARENT'));
+  b.appendChild(el('div', 'parent-k', say('PARENT')));
   b.appendChild(el('div', 'parent-v', parts[1]));
   row.appendChild(b);
 
@@ -914,10 +1034,10 @@ function cellsNode(box, row) {
   const cells = el('div', 'cells');
 
   const four = [
-    ['BUDS', row.yield ? String(row.yield) : '-'],
-    ['TIME', hours(row.growth) || '-'],
-    ['VALUE', money(row.value) || '-'],
-    ['TIER', row.tier ? String(row.tier) : '-'],
+    [say('BUDS'), row.yield ? String(row.yield) : '-'],
+    [say('TIME'), hours(row.growth) || '-'],
+    [say('VALUE'), money(row.value) || '-'],
+    [say('TIER'), row.tier ? String(row.tier) : '-'],
   ];
 
   for (const [k, v] of four) {
@@ -966,10 +1086,10 @@ function renderSheet() {
     // The rest of what is known, under the numbers rather than instead of them. Same rule as ever: no value,
     // no row - and whatever the registering mod answered goes last, so it cannot push the game's own facts off
     // the top of the sheet.
-    fact(box, 'PRODUCT', row.product);
-    fact(box, 'TYPE', row.drug);
-    fact(box, 'BUY', money(row.buy));
-    if (row.disc === false) fact(box, 'DISCOVERED', 'not yet');
+    fact(box, say('PRODUCT'), row.product);
+    fact(box, say('TYPE'), row.drug);
+    fact(box, say('BUY'), money(row.buy));
+    if (row.disc === false) fact(box, say('DISCOVERED'), say('not yet'));
     for (const extra of row.facts || []) fact(box, extra.k, extra.v);
     return;
   }
@@ -989,7 +1109,7 @@ function renderSheet() {
   recTop(card, row, isAny, isAny ? '' : restLine(row), true);
   box.appendChild(card);
 
-  box.appendChild(el('div', 'rec-gap', 'Point at a seed to read it here.'));
+  box.appendChild(el('div', 'rec-gap', say('Point at a seed to read it here.')));
 }
 
 /*
@@ -1001,7 +1121,7 @@ function renderSheet() {
   owner - several pots selected at once, or a screen that has none - falls back to the label.
 */
 function ownerLine() {
-  return String(view.owner || view.title || 'This field').toUpperCase() + ' IS SET TO';
+  return say('{0} IS SET TO', String(view.owner || view.title || say('This field')).toUpperCase());
 }
 
 /** The row the field is set to, or null. Off the whole list, not the filtered one: what a field holds does not
@@ -1085,7 +1205,7 @@ function tipRoom(col, flip) {
     as "Granddaddy Purple..." on a label with room to spare: too wide only costs paper, too narrow costs the
     word the label exists to say. */
 function tipWidth(name, tier) {
-  const a = String(name || '').length * 8.3;
+  const a = letters(name) * 8.3;
   const b = tier ? String(tier).length * 6.2 + 7 : 0;
   return Math.round(a + b) + 22;
 }
@@ -1198,6 +1318,13 @@ function sizeTile(tile, shot) {
   if (shot) shot.style.height = (TILE - 2 * TILE_INK) + 'px';
 }
 
+/** The pen's circle, one per line and scaled to nothing until something on the line is chosen - see choose. */
+function ringNode() {
+  const ring = img('ring', 'ring.png');
+  ring.style.transform = 'scale(0)';
+  return ring;
+}
+
 /** Keeps the place of a tile on a short last line. */
 function holeNode() {
   const hole = el('div', 'tile hole');
@@ -1208,7 +1335,7 @@ function holeNode() {
 /** One tile: the item's own picture, and beside it the star that makes a seed a favourite or the box that puts
     an item on a slot filter. Pointing at it lights the label on its own line, and on the field picker also fills
     the record on the facing sheet. */
-function tileNode(row, slot) {
+function tileNode(row, slot, at) {
   // A SLOT FILTER IS A LIST, NOT A CHOICE, so its tick is not the chooser's `sel` border: the picker stays up
   // while items go on and come off, and a class change rebuilds the whole page. See `markTick`.
   const filter = filtering();
@@ -1232,6 +1359,7 @@ function tileNode(row, slot) {
     if (answer !== 'on' && answer !== 'off') return;
     row.sel = answer === 'on';
     markTick(row.id, row.sel);
+    if (row.sel) sound('mark');
   };
 
   // THE PICTURE IS THE BUTTON. A vial used to be an `<img>` inside a `<button>`, and the two of them are two
@@ -1256,11 +1384,10 @@ function tileNode(row, slot) {
   if (row.icon !== false) pick.style.width = (TILE - 2 * TILE_INK) + 'px';
   // NOT WHILE THE SHEET IS FOLDING AWAY - the tiles are still on screen and still take a click, and a seed
   // chosen after the player asked to leave is written to the pot exactly as if they had meant it. On a filter
-  // that guard is inside `toggle`; a chooser has nothing left to draw after its call, because picking closes
-  // the picker.
+  // that guard is inside `toggle`, on a chooser inside `choose`.
   pick.addEventListener('click', () => {
     if (filter) { toggle(); return; }
-    if (!closing) s1.call('picker.pick', row.id);
+    choose(row.id, tile, at);
   });
   // The TILE, not the seed: a favourite is on the page twice and only one of them is under the pointer.
   pick.addEventListener('mouseenter', () => showRecord(row, slot));
@@ -1303,9 +1430,12 @@ function tileNode(row, slot) {
     star.addEventListener('mouseenter', () => showRecord(row, slot));
     star.addEventListener('mouseleave', () => leaveRecord(slot));
     star.addEventListener('click', () => {
+      if (closing) return;
       row.fav = s1.call('picker.fav', row.id) === 'on';
       render();
+      if (row.fav) popStar(row.id);
     });
+    (starAt[row.id] || (starAt[row.id] = [])).push(star);
     tile.appendChild(star);
   }
 
@@ -1335,21 +1465,27 @@ function tileNode(row, slot) {
 function grid(box, rows) {
   let line = null;
   let tip = null;
+  let ring = null;
   let col = 0;
 
-  // The label goes in once the line's tiles are - see tipNode for why it cannot go in first.
-  const close = () => { if (line && tip) line.appendChild(tip); };
+  // The ring and the label go in once the line's tiles are - see tipNode for why they cannot go in first.
+  const close = () => {
+    if (!line) return;
+    if (ring) line.appendChild(ring);
+    line.appendChild(tip);
+  };
 
   const open = () => {
     close();
     line = el('div', 'line');
     tip = tipNode();
+    ring = filtering() ? null : ringNode();
     box.appendChild(line);
     col = 0;
   };
 
   const lead = takeLead();
-  if (lead) { open(); line.appendChild(lead); col = 1; }
+  if (lead) { open(); line.appendChild(lead.tile); lead.at.ring = ring; col = 1; }
 
   for (const row of rows) {
     if (!line || col === PER_ROW) open();
@@ -1357,7 +1493,7 @@ function grid(box, rows) {
     // Numbered as it is built - see `shownAt`. Never from the index: the same seed is drawn in Favourites and
     // again in its tier group, and those two tiles have to be able to answer differently.
     const slot = ++slots;
-    line.appendChild(tileNode(row, slot));
+    line.appendChild(tileNode(row, slot, { ring: ring, col: col }));
 
     // Where this tile's label is and how it is placed, so a hover can fill it without the grid being rebuilt to
     // find it - see `tipAt`.
@@ -1382,13 +1518,13 @@ function grid(box, rows) {
 
 /** The label a mod's own category carries, or the one the mod sent for "everything added". */
 function tabLabel(key) {
-  for (const tab of view.tabs || []) if (tab.id === key) return tab.label;
-  return view.added || 'Added by mods';
+  for (const tab of view.tabs || []) if (tab.id === key) return say(tab.label);
+  return say(view.added || 'Added by mods');
 }
 
 /** The tier control cycles all three states, so both values it writes have a control that can reach them. */
 function tierKnob(head) {
-  const label = !tierGroups ? 'No tiers' : tierDesc ? 'Tier down' : 'Tier up';
+  const label = !tierGroups ? say('No tiers') : tierDesc ? say('Tier down') : say('Tier up');
   const knob = el('button', 'knob' + (tierGroups ? ' on' : ''), label);
   knob.addEventListener('click', () => {
     if (!tierGroups) { tierGroups = true; tierDesc = false; }
@@ -1402,7 +1538,7 @@ function tierKnob(head) {
 
 /** Orders the tiles inside every group. Independent of the tier control on purpose - both can be set at once. */
 function sortKnob(head) {
-  const knob = el('button', 'knob' + (sort !== 0 ? ' on' : ''), SORTS[sort] || SORTS[0]);
+  const knob = el('button', 'knob' + (sort !== 0 ? ' on' : ''), say(SORTS[sort] || SORTS[0]));
   knob.addEventListener('click', () => {
     sort = (sort + 1) % SORTS.length;
     remember();
@@ -1456,7 +1592,7 @@ function modSection(box, key, rows) {
     // caps on top of both made a sub-heading shout louder than the handwritten section name above it.
     if (tier > 0) {
       const head = el('div', 'tier');
-      head.appendChild(el('div', 'tier-name', 'Tier ' + tier));
+      head.appendChild(el('div', 'tier-name', say('Tier {0}', tier)));
       head.appendChild(el('div', 'tier-fill'));
       head.appendChild(el('div', 'tier-count', String(group.length)));
       box.appendChild(head);
@@ -1487,14 +1623,15 @@ function takeLead() {
 
 /** The way out of the field: an empty frame with a cross in it, the way the game draws its own None. */
 function anyTile() {
+  const at = { ring: null, col: 0 };
   const tile = el('div', 'tile any' + (view.none.sel ? ' sel' : ''));
   const pick = el('button', 'shot shot-any');
   pick.appendChild(el('span', 'shot-cross', 'X'));
-  pick.addEventListener('click', () => { if (!closing) s1.call('picker.pick', ''); });
+  pick.addEventListener('click', () => choose('', tile, at));
   pick.addEventListener('mouseenter', () => showRecord(ANY));
   tile.appendChild(pick);
   sizeTile(tile, pick);
-  return tile;
+  return { tile: tile, at: at };
 }
 
 /* ---- the filter list ------------------------------------------------------------------------------------- */
@@ -1539,7 +1676,7 @@ function foldHead(box, key, name, count) {
 
   head.appendChild(el('div', 'section-fill'));
 
-  const knob = el('button', 'knob' + (shut ? '' : ' on'), shut ? 'Show' : 'Hide');
+  const knob = el('button', 'knob' + (shut ? '' : ' on'), shut ? say('Show') : say('Hide'));
   knob.addEventListener('click', flip);
   head.appendChild(knob);
 
@@ -1580,13 +1717,14 @@ function renderRows(rows) {
   tipAt = [];
   slipAt = 0;
   tickAt = {};
+  starAt = {};
 
   pendingLead = view.none ? anyTile() : null;
 
   if (rows.length === 0) {
     // Still drawn: with everything filtered away, clearing the field is the one thing left to do here.
     if (pendingLead) grid(box, []);
-    box.appendChild(el('div', 'empty', query ? 'Nothing matches "' + query + '".' : 'Nothing to pick here.'));
+    box.appendChild(el('div', 'empty', query ? say('Nothing matches "{0}".', query) : say('Nothing to pick here.')));
     return;
   }
 
@@ -1613,12 +1751,12 @@ function renderRows(rows) {
   const orphanSort = keys.length === 0;
 
   if (favs.length) {
-    sectionHead(box, 'Favourites', favs.length, false, false);
+    sectionHead(box, say('Favorites'), favs.length, false, false);
     grid(box, favs);
   }
 
   if (vanilla.length) {
-    sectionHead(box, 'Vanilla seeds', vanilla.length, false, orphanSort);
+    sectionHead(box, say('Vanilla seeds'), vanilla.length, false, orphanSort);
     grid(box, vanilla);
   }
 
@@ -1652,7 +1790,7 @@ function widthOf(node, fallback) {
 
 function centreHead() {
   const back = widthOf($('back'), 56);
-  const count = widthOf($('count'), String($('count').textContent || '').length * 7);
+  const count = widthOf($('count'), letters($('count').textContent) * 7);
 
   $('padL').style.width = Math.max(0, count - back) + 'px';
   $('padR').style.width = Math.max(0, back - count) + 'px';
@@ -1674,13 +1812,13 @@ function render() {
   // The second sheet, and everything that only exists to fill it. On one sheet those nodes are not hidden,
   // they are gone - see soloShell - so this is not a saving, it is the difference between working and throwing.
   const one = solo();
-  if (!one) $('pageR').className = 'page right' + (opened ? '' : ' shut');
+  if (!one) $('pageR').className = 'page right' + (view.paper ? ' bare' : '') + (opened ? '' : ' shut');
 
-  $('title').textContent = view.title || 'Select';
+  $('title').textContent = say(view.title || 'Select');
 
   const rows = visible();
   const all = (view.rows || []).length;
-  $('count').textContent = rows.length === all ? String(all) : rows.length + ' of ' + all;
+  $('count').textContent = rows.length === all ? String(all) : say('{0} of {1}', rows.length, all);
   centreHead();
 
   renderChips(rows);
@@ -1733,15 +1871,18 @@ function foldSheet(width, done, stepMs) {
     const t = Math.min(1, step / FLIP_STEPS);
     foldAt = width(t);
     page.style.transform = 'scaleX(' + foldAt.toFixed(3) + ')';
+    if (view.paper) s1.call('picker.fold', foldAt.toFixed(3));
 
     if (t < 1) return;
     clearInterval(foldTimer);
     foldTimer = 0;
     done(page);
-  }, stepMs || FLIP_STEP_MS);
+  }, stepMs || FLIP_STEP_MS * pace);
 }
 
 function flip() {
+  sound('page');
+
   // The same shape `ease-out` draws, worked out here because the engine will not draw it - see above.
   foldSheet((t) => 1 - Math.pow(1 - t, 3), (page) => {
     // CLEARED BY HAND. `#pageR` is markup and not something `render` rebuilds, so an inline transform left on
@@ -1781,17 +1922,14 @@ function shut(how) {
   if (closing) return;
   closing = true;
 
-  // The pointer's answer is cancelled, not just ignored: a hover that came due during the fold used to reach
-  // renderSheet and drop a full page rebuild into the middle of it - see hoverCatchUp.
-  if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = 0; }
-  hoverWant = null;
+  dropHover();
 
   // "Somebody is here and the fold has started." The mod cannot tell a page that is playing the fold from a
   // page that never heard the event, and the two want opposite waits - a moment more, or none at all. Said
   // before the first frame is drawn, because the answer is what the mod times its patience against.
   s1.call('picker.shutting');
 
-  const stepMs = how === 'slow' ? FLIP_STEP_MS * 8 : FLIP_STEP_MS;
+  const stepMs = FLIP_STEP_MS * (how === 'slow' ? 8 : pace);
 
   // NOTHING TO FOLD ON ONE SHEET, so the picker leaves at once instead of playing 300ms of an effect on a page
   // that has no second sheet to close. The mod is still told first and still waits for this call - see
@@ -1801,6 +1939,8 @@ function shut(how) {
     setTimeout(() => s1.call('picker.back'), stepMs);
     return;
   }
+
+  sound('page');
 
   // From where the sheet is, not from full width: Escape landing in the middle of the opening fold closes the
   // sheet it can actually see rather than snapping it open first.

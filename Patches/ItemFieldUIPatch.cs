@@ -47,7 +47,11 @@ namespace Clipwise.Patches
                 if (!WorthTakingOver(snapshot)) return true;
 
                 Transform canvasRoot = ResolveCanvasRoot(__instance);
-                if (canvasRoot == null) return true;
+                if (canvasRoot == null)
+                {
+                    Core.WarnThrottled("field-no-canvas", "Clipwise: no canvas above this item field, using the vanilla grid.");
+                    return true;
+                }
 
                 bool uniform = AreFieldsUniform(fields);
                 ItemDefinition selected = uniform ? first.SelectedItem : null;
@@ -92,11 +96,15 @@ namespace Clipwise.Patches
             }
         }
 
-        /// <summary>A field earns the picker when it has enough options that scrolling and searching matter, or when
-        /// a mod explicitly filed one of its items - the three additives on a pot keep the vanilla look.</summary>
+        /// <summary>A field earns the picker when it chooses a seed, when it has enough options that scrolling and
+        /// searching matter, or when a mod explicitly filed one of its items - the three additives on a pot keep the
+        /// vanilla look.</summary>
         private static bool WorthTakingOver(List<ItemDefinition> options)
         {
             if (options.Count >= Preferences.MinOptions) return true;
+
+            for (int i = 0; i < options.Count; i++)
+                if (options[i] != null && options[i].TryCast<SeedDefinition>() != null) return true;
 
             var resolved = Catalog.Resolved();
             if (resolved.Count == 0) return false;
@@ -110,7 +118,12 @@ namespace Clipwise.Patches
 
         private static string SafeId(ItemDefinition def)
         {
-            try { return def?.ID; } catch { return null; }
+            try { return def?.ID; }
+            catch (Exception e)
+            {
+                Core.WarnThrottled("field-item-id", "Clipwise: an option would not report its ID and is skipped: " + e.Message);
+                return null;
+            }
         }
 
         /// <summary>Mirrors vanilla's own uniformity check: with several objects selected at once, a differing
@@ -150,9 +163,10 @@ namespace Clipwise.Patches
                 }
                 return name ?? "";
             }
-            catch
+            catch (Exception e)
             {
                 // A name is decoration on one line of the record; the picker opens without it.
+                Core.WarnThrottled("field-owner", "Clipwise: the field's owner has no readable name, the card uses the field label: " + e.Message);
                 return "";
             }
         }

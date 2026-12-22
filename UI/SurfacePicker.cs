@@ -89,6 +89,23 @@ namespace Clipwise.UI
         /// <summary>The page answered <c>picker.shutting</c> - it heard the request and the fold is running.</summary>
         private static bool _acked;
 
+        /// <summary>The pages lie on the game's own paper and draw no background - see <see cref="PaperSheet"/>.</summary>
+        private static bool _onPaper;
+
+#if DEBUG
+        /// <summary>How much slower than real the page plays its movements. Set by the test kit, because a screenshot
+        /// takes longer than the movement it is meant to show.</summary>
+        private static float _pace = 1f;
+
+        internal static void SetPace(float pace)
+        {
+            _pace = Mathf.Clamp(pace, 1f, 20f);
+            if (IsOpen && _surface != null) _surface.Emit("picker.pace", _pace.ToString("0.##", Culture));
+        }
+#else
+        private const float _pace = 1f;
+#endif
+
         /// <summary>
         /// How long the page gets to say it heard <c>picker.shut</c> at all.
         ///
@@ -191,6 +208,7 @@ namespace Clipwise.UI
 
                 float design = Fit(rect, canvasRoot);
                 _host.transform.SetAsLastSibling();
+                _onPaper = PaperSheet.Show(rect, _pageW, !_single);
 
                 // Named, because the signature takes designShortSide BEFORE the assembly and swapping them is a
                 // silent mismatch rather than a compile error. Mount always hands a handle back, even when the
@@ -201,6 +219,9 @@ namespace Clipwise.UI
 
                 _surface.OnCall("picker.view", _ => ViewJson(_view))
                         .OnCall("picker.pick", Pick)
+                        .OnCall("picker.choose", Choose)
+                        .OnCall("picker.sound", name => PickerSounds.Play(name) ? "ok" : "error")
+                        .OnCall("picker.fold", Fold)
                         .OnCall("picker.fav", Fav)
                         .OnCall("picker.hide", Hide)
                         .OnCall("picker.state", State)
@@ -550,7 +571,7 @@ namespace Clipwise.UI
             }
 
             waited = 0f;
-            while (waited < _foldCeiling)
+            while (waited < _foldCeiling * _pace)
             {
                 if (!_closing || !IsOpen) { _shut = null; yield break; }
                 waited += UnityEngine.Time.unscaledDeltaTime;
@@ -590,6 +611,10 @@ namespace Clipwise.UI
             // leave it changed.
             CrosshairGuard.Restore();
 
+            try { PaperSheet.Hide(); }
+            catch (Exception e) { Core.Log.Warning("[Clipwise] the clipboard's own screen could not be brought back: " + e.Message); }
+            _onPaper = false;
+
             try
             {
                 if (_surface != null || _host != null) Surfaces.Unmount(SurfaceId);
@@ -605,9 +630,62 @@ namespace Clipwise.UI
             _single = false;
         }
 
+        /// <summary>One step of the page's fold, so the paper under the second page moves with it.</summary>
+        private static string Fold(string open)
+        {
+            if (!float.TryParse(open, System.Globalization.NumberStyles.Float, Culture, out float width))
+            {
+                Core.WarnThrottled("picker-fold", "Clipwise: the page sent a fold of '" + open + "', which is not a number.");
+                return "error";
+            }
+            PaperSheet.Fold(width);
+            return "ok";
+        }
+
         /// <summary>
-        /// One item id in, the same write-back the game's own grid performs. The empty id is the None/Any line
-        /// and is a real answer rather than a miss, so it is matched before the lookup.
+        /// One item id in, written to the field at once, and the picker left up for the page to circle the choice and
+        /// fold shut. The page closes it with <c>picker.back</c>; <see cref="ShutGuard"/> does if it never calls.
+        ///
+        /// Written before the movement and not after it, so Escape in the middle of it cannot lose the choice.
+        /// </summary>
+        private static string Choose(string itemId)
+        {
+            if (_view == null || _onPick == null || _closing)
+            {
+                Core.LogDebug("[Clipwise] a choice was ignored: " + (_closing ? "the picker is closing." : "nothing to write it to."));
+                return "error";
+            }
+
+            ItemDefinition item = null;
+            bool known = string.IsNullOrEmpty(itemId) && _view.NoneRow != null;
+            for (int i = 0; !known && i < _view.Rows.Count; i++)
+            {
+                if (!string.Equals(_view.Rows[i].ItemId, itemId ?? string.Empty, StringComparison.Ordinal)) continue;
+                item = _view.Rows[i].Item;
+                known = true;
+            }
+            if (!known)
+            {
+                Core.Log.Warning("[Clipwise] the page chose '" + itemId + "', which is not on the list.");
+                return "error";
+            }
+
+            Core.LogDebug("[Clipwise] chose: '" + itemId + "'");
+            _onPick(item);
+
+            _closing = true;
+            _acked = true;
+            _foldCeiling = FoldSeconds;
+            _shut = MelonLoader.MelonCoroutines.Start(ShutGuard());
+            return "ok";
+        }
+
+        /// <summary>
+        /// One item id in, the same write-back the game's own grid performs, and the picker closed on the spot. The
+        /// empty id is the None/Any line and is a real answer rather than a miss, so it is matched before the lookup.
+        ///
+        /// On a slot filter this ticks instead. A chooser's page calls <see cref="Choose"/>; this path stays for an
+        /// older page in the override folder.
         /// </summary>
         private static string Pick(string itemId)
         {
@@ -751,7 +829,9 @@ namespace Clipwise.UI
               .Append(",\"h\":").Append(_pageH.ToString("0.##", Culture))
               .Append(",\"pageW\":").Append(_pageW.ToString("0.##", Culture))
               .Append(",\"pageRW\":").Append(_pageRW.ToString("0.##", Culture))
-              .Append(",\"gap\":").Append(Gutter.ToString("0.##", Culture));
+              .Append(",\"gap\":").Append(Gutter.ToString("0.##", Culture))
+              .Append(",\"paper\":").Append(_onPaper ? "true" : "false")
+              .Append(",\"pace\":").Append(_pace.ToString("0.##", Culture));
 
             // The heading over everything a mod added, taken from the category its own rows are in. Worked out
             // here rather than in the page: a category key is namespaced (`clipwise:vanilla`), and the page
