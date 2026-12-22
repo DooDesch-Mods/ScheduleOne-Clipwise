@@ -2,6 +2,8 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/clipwise](https://support.doodesch.de/clipwise).
 
+📖 **API documentation:** [docs.doodesch.de/mods/clipwise/api/](https://docs.doodesch.de/mods/clipwise/api/)
+
 Pick up the management clipboard, click a pot's seed field, and get a seed list you can read: names, effects,
 search and favorites, on the clipboard's own paper.
 
@@ -9,6 +11,8 @@ search and favorites, on the clipboard's own paper.
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/clipwise.svg)](https://polyfill.doomods.com/mod/clipwise)
+
+![Clipwise](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/header.jpg)
 
 ## What you get
 
@@ -22,6 +26,15 @@ search and favorites, on the clipboard's own paper.
 - **Your language:** English, German, French, Spanish, Italian, Japanese, Portuguese and Chinese.
 
 Seed fields always get the new page. Small fields, like the three additives of a pot, keep the game's own grid.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![A seed's record](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/picker.jpg) | ![Filter by effect](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/effects.jpg) |
+| Point at a seed to read it | Filter by effect |
+| ![Search](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/search.jpg) | ![The pick, circled](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/circled.jpg) |
+| Search by name | Your pick gets circled |
 
 ## Requirements
 

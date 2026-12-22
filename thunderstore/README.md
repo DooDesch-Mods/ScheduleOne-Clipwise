@@ -11,6 +11,8 @@
 Pick up the management clipboard, click a pot's seed field, and get a seed list you can read: names, effects,
 search and favorites, on the clipboard's own paper.
 
+![Clipwise](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/header.jpg)
+
 ## What you get
 
 - **Every seed at a glance:** point at one and the page beside it shows its effects, yield, growth time, value and tier.
@@ -23,6 +25,12 @@ search and favorites, on the clipboard's own paper.
 - **Your language:** English, German, French, Spanish, Italian, Japanese, Portuguese and Chinese.
 
 Seed fields always get the new page. Small fields, like the three additives of a pot, keep the game's own grid.
+
+## Screenshots
+
+![A seed's record](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/picker.jpg)
+
+![Filter by effect](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/effects.jpg)
 
 ## Requirements
 
