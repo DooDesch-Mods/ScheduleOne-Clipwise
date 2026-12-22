@@ -46,14 +46,12 @@ Seed fields always get the new page. Small fields, like the three additives of a
 
 Drop `Clipwise.dll` into `Schedule I/Mods/`.
 
-Without Sideload the clipboard keeps the game's own grid.
-
 - **Settings:** `UserData/MelonPreferences.cfg`, section `[Clipwise]`
-- **Favorites:** `UserData/Clipwise/preferences.json`, outside your save
+- **Favorites:** `UserData/Clipwise/preferences.json`
 
 ## Multiplayer
 
-Safe. Clipwise only changes what you see. Your choice reaches the game exactly as before, and your favorites stay yours.
+Only you need the mod.
 
 ## For mod authors
 
@@ -66,6 +64,10 @@ using Clipwise.Api;
 Clipboard.Category("yourname.yourmod", "exotics", "Exotics", sortOrder: 500)
          .Item("purple-haze", "yourmod_purple_haze_seed", sortKey: "Purple Haze");
 ```
+
+## Credits
+
+Thanks to **fadestyle** for ideas and a lot of testing.
 
 ## Community
 
