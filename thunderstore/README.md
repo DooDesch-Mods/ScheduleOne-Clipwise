@@ -8,7 +8,7 @@
 >
 > - **Sideload:** [Nexus Mods](https://www.nexusmods.com/schedule1/mods/2360) · [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-Sideload/releases/latest)
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/clipwise.svg)](https://polyfill.doomods.com/mod/clipwise)
 
 [![MLVScan Clipwise.dll](https://mlvscan.com/attestations/att_epde6xdw-K7Zf6Nntlx-ZdQr/badge.svg)](https://mlvscan.com/attestations/att_epde6xdw-K7Zf6Nntlx-ZdQr)
@@ -21,6 +21,7 @@ search and favorites, on the clipboard's own paper.
 ## What you get
 
 - **Every seed at a glance:** point at one and the page beside it shows its effects, yield, growth time, value and tier.
+- **Tiles or a list:** one button switches, and Clipwise remembers your choice.
 - **Search:** by name, effect or cross.
 - **Effect filter:** tick two effects to see only the seeds that have both.
 - **Favorites:** star the seeds you plant. They sit at the top.
@@ -34,6 +35,8 @@ Seed fields always get the new page. Small fields, like the three additives of a
 ## Screenshots
 
 ![A seed's record](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/picker.jpg)
+
+![The same seeds as a list](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/list.jpg)
 
 ![Filter by effect](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Clipwise/main/docs/img/effects.jpg)
 
