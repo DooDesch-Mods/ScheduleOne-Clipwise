@@ -24,8 +24,8 @@ namespace Clipwise.Config
         /// <summary>Master switch. Off = the field click is never intercepted and vanilla runs untouched.</summary>
         internal static bool Enabled => _enabled?.Value ?? true;
 
-        /// <summary>Fields with fewer options than this keep the vanilla grid, unless one of their items has a
-        /// registered category. A pot's three additives do not need tabs and a search box.</summary>
+        /// <summary>Fields with fewer options than this keep the vanilla grid, unless they choose a seed or one of
+        /// their items has a registered category. A pot's three additives do not need tabs and a search box.</summary>
         internal static int MinOptions => _minOptions?.Value ?? 12;
 
         /// <summary>Show the floating tooltip while hovering a row.</summary>
@@ -45,7 +45,7 @@ namespace Clipwise.Config
             _enabled = _cat.CreateEntry("Enabled", true,
                 description: "Master switch. Disable to leave the vanilla clipboard item grid completely untouched.");
             _minOptions = _cat.CreateEntry("MinOptions", 12,
-                description: "Fields with fewer selectable options than this keep the vanilla grid (unless a mod registered a category for one of their items).");
+                description: "Fields with fewer selectable options than this keep the vanilla grid. Seed fields always get the picker, and so does a field with an item a mod registered.");
             _tooltips = _cat.CreateEntry("Tooltips", true,
                 description: "Show the floating info tooltip while hovering an entry.");
             _onlyDiscoveredDefault = _cat.CreateEntry("OnlyDiscoveredDefault", false,

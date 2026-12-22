@@ -192,7 +192,10 @@ Notes
 - Reload without restarting the game: run cwreload in the developer console (Debug builds).
 ");
             }
-            catch { /* a missing readme is cosmetic */ }
+            catch (Exception e)
+            {
+                Core.Log.Warning("Clipwise: the example file for the Overrides folder could not be written: " + e.Message);
+            }
         }
     }
 }

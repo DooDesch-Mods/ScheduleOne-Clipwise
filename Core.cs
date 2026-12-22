@@ -6,7 +6,6 @@ using Clipwise.Content;
 using Clipwise.Index;
 using Clipwise.Prefs;
 using Clipwise.UI;
-using DooDesch.UI;
 using MelonLoader;
 
 [assembly: MelonInfo(typeof(Clipwise.Core), "Clipwise", DooDesch.ModVersion.Current, "DooDesch", "https://github.com/DooDesch-Mods/ScheduleOne-Clipwise")]
@@ -95,18 +94,15 @@ namespace Clipwise
 
             // Runtime-registered definitions are gone and re-added per scene, and discovery state differs per save.
             ItemFacts.Invalidate();
-            SmoothScroll.Clear();
             SurfacePicker.Close();
         }
 
+#if DEBUG
         public override void OnUpdate()
         {
-            SmoothScroll.Tick();
-
-#if DEBUG
             Clipwise.Debugging.TestKit.FlushToConsole();
-#endif
         }
+#endif
 
         public override void OnApplicationQuit()
         {

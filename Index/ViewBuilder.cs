@@ -87,7 +87,11 @@ namespace Clipwise.Index
         {
             string name;
             try { name = def.Category.ToString(); }
-            catch { name = "Other"; }
+            catch (Exception e)
+            {
+                Core.WarnThrottled("view-category", "Clipwise: an item would not report its category and goes under Other: " + e.Message);
+                name = "Other";
+            }
             if (string.IsNullOrWhiteSpace(name)) name = "Other";
 
             string id = name.ToLowerInvariant();
@@ -213,7 +217,12 @@ namespace Clipwise.Index
 
         private static string SafeId(ItemDefinition def)
         {
-            try { return def.ID; } catch { return null; }
+            try { return def.ID; }
+            catch (Exception e)
+            {
+                Core.WarnThrottled("view-id", "Clipwise: an item would not report its ID and is treated as unregistered: " + e.Message);
+                return null;
+            }
         }
 
         private static string ResolveCategory(ItemEntry entry, ItemFacts facts, Dictionary<string, int> prefixCounts,

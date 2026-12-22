@@ -56,9 +56,14 @@ body {
   flex: none;
   height: 100%;
   min-height: 0;
-  background: #d7d9dc;
+  background: #f0f1f2;
   overflow: hidden;
 }
+
+/* ON THE CLIPBOARD THE PAPER IS THE GAME'S. The mod lays the clipboard's own sheet under both pages, so they draw
+   none, and everything that shades the paper on this page is a translucent ink rather than a grey of its own: the
+   sheet is lit by the clipboard's lamp and gets darker at night, and a painted grey would not. */
+.page.bare { background: transparent; }
 
 /*
   25 IN FROM EACH SIDE, WHICH IS VANILLA'S OWN INSET. The game's `Options` grid starts 25 from the left edge of
@@ -104,7 +109,7 @@ body {
   right: 0;
   width: 20px;
   height: 100%;
-  background: linear-gradient(90deg, #d7d9dc, #c3c6cb);
+  background: linear-gradient(90deg, rgba(60,64,72,0), rgba(60,64,72,0.16));
 }
 
 .fold-r {
@@ -113,7 +118,7 @@ body {
   left: 0;
   width: 30px;
   height: 100%;
-  background: linear-gradient(90deg, #c3c6cb, #d7d9dc);
+  background: linear-gradient(90deg, rgba(60,64,72,0.16), rgba(60,64,72,0));
 }
 
 /* Punched through the fold. Sixteen and not sixty: every hole is a box that is rebuilt with the page, and the
@@ -134,7 +139,7 @@ body {
   width: 5px;
   height: 5px;
   border-radius: 3px;
-  background: #c0c3c8;
+  background: rgba(60,64,72,0.22);
 }
 
 /* The sheets under the top one, seen along the bottom edge. Each is stepped in from the left, the way a pad
@@ -146,7 +151,7 @@ body {
   bottom: 0;
   width: 100%;
   height: 3px;
-  background: #bfc3c8;
+  background: rgba(60,64,72,0.2);
 }
 
 .stack-a {
@@ -155,7 +160,7 @@ body {
   bottom: 3px;
   width: 100%;
   height: 3px;
-  background: #c9ccd1;
+  background: rgba(60,64,72,0.12);
 }
 
 /* The top sheet's own bottom edge, over the stack. */
@@ -165,7 +170,7 @@ body {
   bottom: 6px;
   width: 100%;
   height: 1px;
-  background: #bdc1c6;
+  background: rgba(60,64,72,0.34);
 }
 
 /* ---- head -------------------------------------------------------------------------------------------- */
@@ -319,7 +324,7 @@ body {
   font-weight: 500;
 }
 
-.chip:hover { background: #e0e2e5; }
+.chip:hover { background: rgba(60,64,72,0.1); }
 
 .chip.on {
   background: #3c3c3c;
@@ -370,7 +375,7 @@ body {
   flex: 1;
   min-width: 0;
   height: 1px;
-  background: #bdc1c6;
+  background: rgba(60,64,72,0.34);
 }
 
 .section-count {
@@ -389,7 +394,7 @@ body {
   padding: 0 8px;
   /* Darker than the mock's #b1b6bc and a fifth of a pixel thicker: an unfilled outline on lit paper is gone
      by nightfall - see `.tile.any`. */
-  border: 1.4px solid #8b9098;
+  border: 1.4px solid rgba(60,64,72,0.6);
   border-radius: 10px;
   background: transparent;
   color: #3c3c3c;
@@ -400,7 +405,7 @@ body {
   font-weight: 500;
 }
 
-.knob:hover { background: #e0e2e5; }
+.knob:hover { background: rgba(60,64,72,0.1); }
 
 /* Filled, not shaded. A knob that is ON is the same mark as a ticked effect chip, and the sheet has one way of
    saying "this is on": the ink filled in. */
@@ -437,7 +442,7 @@ body {
   flex: 1;
   min-width: 0;
   height: 1px;
-  background: #b6bac0;
+  background: rgba(60,64,72,0.34);
 }
 
 .tier-count {
@@ -480,16 +485,17 @@ body {
   the game's own screenshot, where that outline is 2px wide in a shot scaled 0.626. Its sliced corner works out
   at 255/30 = 8.5px, which is the 9px radius this page already had.
 
-  THE COLOUR IS VANILLA'S too, 160/160/160 - see `body`.
+  THE COLOUR COMES OUT AT VANILLA'S 160/160/160 on paper in full light, and is written as see-through ink so that it
+  stays darker than the paper in the evening: a painted 160 is lighter than the sheet by then.
 
-  THE FILL IS OURS TOO. The game's tile has a background sprite drawn at alpha 0 - its outline stands on bare
-  paper. #e4e6e8 is the design's (SPEC part 2) and is kept deliberately.
+  THE FILL IS A BREATH OF INK. The game's tile has none - its outline stands on bare paper - and this is just
+  enough to hold a pale vial together.
 */
 .tile {
   flex: none;
-  border: 3.4px solid #a0a0a0;
+  border: 3.4px solid rgba(60,60,60,0.45);
   border-radius: 9px;
-  background: #e4e6e8;
+  background: rgba(60,64,72,0.04);
 }
 
 /* Fills the last line so its tiles keep the place of every other line's. Only the colour goes: the box is
@@ -503,7 +509,7 @@ body {
    Outline of the selected option and changes nothing else - same sprite, same 3.4px, one colour. So this is a
    colour and not a second border width, which also makes it the one write this engine answers by repainting a
    single box, in vanilla's 90/90/90. */
-.tile.sel { border-color: #5a5a5a; }
+.tile.sel { border-color: rgba(60,60,60,0.9); }
 
 /* The game draws the None option as an empty frame with a cross in it, and so does this.
 
@@ -542,9 +548,8 @@ body {
   border-radius: 9px;
 }
 
-/* Vanilla darkens instead - its Button tints the tile black at alpha 0.157 over the whole 74 cell. This one
-   lightens, which is the design's, and it is not on #238's list. */
-.shot:hover { background: #eef0f1; }
+/* Darkens, like vanilla's own option button. */
+.shot:hover { background: rgba(60,64,72,0.1); }
 
 /* The tile carries a picture and nothing else, the way the game's own does. The words are on the facing page.
 
@@ -568,7 +573,7 @@ body {
   flex: 1;
   font-family: game-hand;
   font-size: 22px;
-  color: #a0a0a0;
+  color: rgba(60,60,60,0.5);
   text-align: center;
   align-items: center;
   justify-content: center;
@@ -631,10 +636,22 @@ body {
   height: 15px;
   padding: 2px;
   background: transparent;
-  color: #b3b7bd;
+  color: rgba(60,64,72,0.4);
 }
 
 .star.on { color: #e0a72c; }
+
+/* The pen's circle around the choice. One per line, five wider than a tile and centred on the first one; the script
+   carries it to the right column and scales it up from nothing - see choose in app.js. */
+.ring {
+  position: absolute;
+  top: -2.5px;
+  left: -2.5px;
+  width: 74px;
+  height: 74px;
+  color: #2b3c66;
+  pointer-events: none;
+}
 
 /*
   THE TICK BOX, IN THE CORNER THE STAR HAS ON A SEED.
@@ -683,7 +700,7 @@ body {
   height: 15px;
   font-size: 11px;
   font-weight: 700;
-  color: #a9adb4;
+  color: rgba(60,64,72,0.5);
   background: transparent;
   text-align: center;
   align-items: center;
@@ -801,9 +818,11 @@ body {
 
 /* ---- the second sheet: the record -------------------------------------------------------------------------- */
 
+/* The padding is the scroll bar's column, like `.list`'s: the bar is drawn over the content. */
 .sheet {
   flex: 1;
   min-height: 0;
+  padding-right: 10px;
   overflow: auto;
 }
 
@@ -816,15 +835,15 @@ body {
 .rec-card {
   flex: none;
   padding: 14px 16px;
-  border: 1.4px solid #9aa0a7;
+  border: 1.4px solid rgba(60,64,72,0.5);
   border-radius: 9px;
-  background: #e4e6e8;
+  background: rgba(60,64,72,0.04);
 }
 
 /* Nothing is planted: the same card drawn as an empty frame. Solid because the engine has no dash - see
    `.tile.any`. */
 .rec-card.any {
-  border: 1.4px solid #9aa0a7;
+  border: 1.4px solid rgba(60,64,72,0.5);
   background: transparent;
 }
 
@@ -875,7 +894,7 @@ body {
   flex: none;
   width: 56px;
   height: 56px;
-  border: 1.6px solid #9aa0a7;
+  border: 1.6px solid rgba(60,64,72,0.5);
   border-radius: 9px;
   font-family: game-hand;
   font-size: 24px;
@@ -901,6 +920,10 @@ body {
 
 /* In the resting card the name shares the block with the label above it, and is written smaller. */
 .rec-name.small { font-size: 28px; }
+
+/* A name too long for the column is written smaller before it is cut. */
+.rec-name.long { font-size: 27px; }
+.rec-name.longer { font-size: 22px; }
 
 /* "Any" is not a name a person wrote down - it is the field left blank, so it is the dim hand. */
 .rec-name.dim { color: #4f5e88; }
@@ -930,7 +953,7 @@ body {
   flex: none;
   width: 100%;
   height: 7px;
-  margin: 16px 0 6px 0;
+  margin: 10px 0 4px 0;
   color: #3c3c3c;
 }
 
@@ -964,7 +987,7 @@ body {
   flex-direction: row;
   align-items: center;
   gap: 10px;
-  margin: 8px 0 16px 0;
+  margin: 6px 0 10px 0;
 }
 
 /* DARKER THAN THE MOCK'S #b1b6bc, for the reason written out at `.tile.any`: the paper is lit and the ink is
@@ -974,9 +997,9 @@ body {
   flex: 1;
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid #9aa0a7;
+  border: 1px solid rgba(60,64,72,0.45);
   border-radius: 7px;
-  background: #e4e6e8;
+  background: rgba(60,64,72,0.04);
 }
 
 .parent-k {
@@ -1012,18 +1035,18 @@ body {
 .cells {
   flex-direction: row;
   align-items: stretch;
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 /* See `.parent`: the mock's #c2c6cb is invisible on lit paper. */
 .cell {
   flex: 1;
   min-width: 0;
-  padding: 9px 8px;
-  border: 1px solid #9aa0a7;
+  padding: 6px 4px;
+  border: 1px solid rgba(60,64,72,0.45);
   border-radius: 7px;
-  background: #e0e2e5;
+  background: rgba(60,64,72,0.06);
 }
 
 .cell-k {
@@ -1052,7 +1075,7 @@ body {
   align-items: flex-start;
   gap: 6px;
   padding: 3px 0;
-  border-bottom: 1px solid #c6c9cd;
+  border-bottom: 1px solid rgba(60,64,72,0.2);
 }
 
 .fact-k {
@@ -1102,7 +1125,7 @@ body {
 .dock {
   flex: none;
   padding-top: 12px;
-  border-top: 1px solid #bdc1c6;
+  border-top: 1px solid rgba(60,64,72,0.34);
 }
 
 .dock-head {
@@ -1124,7 +1147,7 @@ body {
   flex: 1;
   min-width: 0;
   height: 1px;
-  background: #bdc1c6;
+  background: rgba(60,64,72,0.34);
 }
 
 .dock-count {
@@ -1153,7 +1176,7 @@ body {
   height: 21px;
   padding: 0 11px;
   /* See `.tile.any`: an outline this pale is not there at night. */
-  border: 1.4px solid #8b9098;
+  border: 1.4px solid rgba(60,64,72,0.6);
   border-radius: 13px;
   background: transparent;
   color: #3c3c3c;
@@ -1164,7 +1187,7 @@ body {
   font-weight: 500;
 }
 
-.dchip:hover { background: #e0e2e5; }
+.dchip:hover { background: rgba(60,64,72,0.1); }
 
 .dchip.on {
   border: 1.2px solid #3c3c3c;
