@@ -15,61 +15,48 @@
   s1.call is SYNCHRONOUS and returns a string. An empty string means no handler or a handler that threw, and
   both are states this page has to survive: it draws the empty case rather than throwing on JSON.parse.
 
-  NO SYMBOL GLYPHS ANYWHERE. Anything outside Latin-1 comes out as a box in the game's font, so a star is a
-  picture, a cross is the letter X and an ellipsis is three full stops.
+  NO SYMBOL GLYPHS ANYWHERE. Anything outside Latin-1 comes out as a box in the game's font, so every icon is a
+  picture (docs/icons.py draws them) and an ellipsis is three full stops.
 
-  TILES, NOT ROWS, because this replaces the game's own seed page and that page is a grid. A tile is square,
-  sized so that five of them fill the sheet, and holds a picture; everything a row used to say - the parents,
-  the tier, the effects, the numbers - is on the record on the facing sheet, which stays put instead of
-  following the pointer.
+  THE SEEDS STAND AS TILES OR AS LINES, whichever the player switched to. A tile has the picture and the name, a line
+  has the number the list is ordered by as well. Everything else is on the record on the facing sheet.
 */
 
 /*
-  THE GRID IS VANILLA'S GRID, MEASURED, NOT DIVIDED OUT OF THE ROOM.
+  THE GRID. A page cannot measure anything, so the numbers are here and the columns are counted off the width the mod
+  sends. The game's card is 420 wide and leaves 370 for the list.
 
-  The card this page replaces lays its options out with a GridLayoutGroup: cell 74x74, spacing 0, padding 0,
-  starting 25 in from the left edge of a 420 card. Inside each cell sits a 69x69 outline - 2.5 of bare paper on
-  every side - and a 60x60 icon. A tile HERE is that outline, so a tile plus a gap is one of the game's cells.
-
-  A FIXED TILE, AND THE COLUMNS DIVIDED OUT INSTEAD. It used to be the other way round: five columns fixed and
-  the size divided out of whatever sheet the mod measured, which put 62px tiles on vanilla's own card and 74s
-  nowhere. The game does the opposite - its cell never changes size, and a wider box simply holds more of them
-  (its constraint is Flexible). So does this: 69 everywhere, and `gridCols` counts how many fit. That matters
-  off the clipboard, where the mod has nothing to measure and falls back to a wider page
-  (SurfacePicker.FallbackWidth) - a slot filter is reached from a shelf, so for that mode it is the normal case.
+  A seed's tile is as wide as four of them allow and tall enough for a name of two lines. A slot filter holds
+  hundreds of items and keeps the game's own cell: 69 of tile and 5 of gap.
 */
-let PER_ROW = 5;
-const PER_ROW_MIN = 5;
+let TILE = 85;
+let TILE_H = 104;
+let TILE_GAP = 8;
+let PER_ROW_MIN = 4;
+let PER_ROW = 4;
 
-/* Vanilla's outline: 69 of tile and 5 of gap make one 74 cell. */
-const TILE = 69;
-const TILE_GAP = 5;
+function geometry() {
+  if (filtering()) { TILE = 69; TILE_H = 69; TILE_GAP = 5; PER_ROW_MIN = 5; }
+  else { TILE = 85; TILE_H = 104; TILE_GAP = 8; PER_ROW_MIN = 4; }
+  PER_ROW = asLines() ? 1 : gridCols();
+}
 
-/* The outline's own stroke, 3.4px (the sprite is sliced at 102/512 with a pixelsPerUnitMultiplier of 30). A box
-   is measured border-box here, so what is left inside a tile for the picture is TILE - 2 * TILE_INK. */
-const TILE_INK = 3.4;
+/* `.tile`'s border. A box is measured border-box, so this is taken off twice for what is inside. */
+const TILE_INK = 2.5;
 
-/* The first cell's 2.5 of bare paper, which is `.line`'s own left margin: the cells start at vanilla's 25 and
-   the outlines inside them at 27.5. */
+/* `.line`'s left margin. */
 const GRID_INSET = 2.5;
 
-/* What a tier heading is set in from its section. The TILES under it are not set in with it - at a 74 cell
-   there is nothing left over to indent them by, see `.line`. */
-const TIER_INDENT = 14;
+/* The side padding of each page, from app.css. */
+const PAD_LEFT = 40;    // .page.left  - 25 + 15
+const PAD_RIGHT = 56;   // .page.right - 34 + 22
 
-/* The side padding of each page, from app.css. The mod sends the page widths; what is left after the padding
-   is the only width this script can lay anything out against. */
-const PAD_LEFT = 40;    // .page.left  - 25 + 15, vanilla's own inset less the 10 `.list` keeps for the bar
-const PAD_RIGHT = 54;   // .page.right - 32 + 22, the left one clearing the other half of the crease
-
-/* `.list`'s own right padding. The scroll bar is painted OVER the content rather than laid out beside it, so
-   without this the bar sits on every section count and on the last column of every line. Anything laid out
-   inside the list is divided out of the room that is left, not out of the whole sheet. */
+/* `.list`'s right padding: the scroll bar is painted over the content. */
 const LIST_PAD = 10;
 
-/* The header vial on the facing sheet and the gap after it, from `.rec-bud` / `.rec-top`. The pills stand in
-   the name's column, so what is left beside the vial is the width they are chunked against. */
-const BUD_W = 72;
+/* The picture on the record and the gap after it, from `.rec-bud` and `.rec-top`. The effects stand in the name's
+   column, so what is left beside the picture is the width they are cut against. */
+const BUD_W = 112;
 const BUD_GAP = 16;
 
 let view = {
@@ -97,6 +84,10 @@ let query = '';
 function filtering() { return view.mode === 'filter'; }
 function solo() { return !(view.pageRW > 0); }
 
+/** Seeds as lines instead of tiles. The player's switch in the head, kept on the mod's side - see remember(). */
+let listView = false;
+function asLines() { return listView && !filtering(); }
+
 /** One flat A-Z grid instead of a group per class. The way out for a player who knows the name and not the
     class it was filed under - see filterChips. */
 let flat = false;
@@ -116,7 +107,7 @@ let f = { fav: false, hidden: false, fx: [], tags: [] };
   the section head and these are what is left. Index 0 keeps the order the mod supplied, which is the only
   order that means anything to the mod that supplied it.
 */
-const SORTS = ['Sort: default', 'Sort: A-Z', 'Sort: yield', 'Sort: growth', 'Sort: value'];
+const SORTS = ['Default', 'A-Z', 'Yield', 'Growth', 'Value'];
 let sort = 0;
 
 /* Tier groups inside a mod's section, and which way round they run. Both are the player's and are kept on the
@@ -171,7 +162,7 @@ function tickFor(slot) {
   sound('tick');
 }
 
-/** The star nodes on the page by item id - a starred seed is drawn twice. Thrown away with the grid. */
+/** The star nodes on the page by item id. Thrown away with the grid. */
 let starAt = {};
 
 /** A star that was just set jumps once, on every copy of the seed. */
@@ -207,7 +198,7 @@ function choose(id, tile, at) {
 
   move(MARK_MS, (k) => {
     const near = 1 - Math.pow(1 - k, 3);
-    tile.style.transform = k < 1 ? 'scale(' + (1 + 0.12 * arc(k)).toFixed(3) + ')' : '';
+    tile.style.transform = k < 1 ? 'scale(' + (1 + (asLines() ? 0.02 : 0.12) * arc(k)).toFixed(3) + ')' : '';
     if (at.ring) {
       at.ring.style.transform = 'translate(' + at.col * (TILE + TILE_GAP) + 'px, 0px) rotate('
         + (-70 * (1 - near)).toFixed(1) + 'deg) scale(' + (0.55 + 0.45 * near).toFixed(3) + ')';
@@ -239,6 +230,7 @@ function load() {
   pace = view.pace || 1;
   f.fav = !!view.onlyFav;
   tierGroups = view.group !== false;
+  listView = !!view.list;
   tierDesc = !!view.dir;
 
   // 5 and 6 were "tier up" and "tier down" while the sort chip still owned them. A stored one means the player
@@ -254,7 +246,7 @@ function remember() {
   // is sent back unchanged rather than silently turned off for anybody using the other picker.
   s1.call('picker.state',
     sort + '|' + (f.fav ? 1 : 0) + '|' + (view.onlyDisc ? 1 : 0)
-    + '|' + (tierGroups ? 1 : 0) + '|' + (tierDesc ? 1 : 0));
+    + '|' + (tierGroups ? 1 : 0) + '|' + (tierDesc ? 1 : 0) + '|' + (listView ? 1 : 0));
 }
 
 /* ---- filtering and sorting ------------------------------------------------------------------------------ */
@@ -336,6 +328,10 @@ function shell() {
   const right = Math.round(view.pageRW || left);
 
   $('pageL').style.width = left + 'px';
+  // A picture keeps its shape inside its box, so the height goes with the width: rule.png is 740 by 20.
+  const rule = left - PAD_LEFT - LIST_PAD;
+  $('rule').style.width = rule + 'px';
+  $('rule').style.height = Math.round(rule * 20 / 740) + 'px';
 
   // On the clipboard both pages lie on the game's own paper and draw none - see PaperSheet on the mod's side.
   $('pageL').className = 'page left' + (view.paper ? ' bare' : '');
@@ -349,17 +345,12 @@ function shell() {
 
   Run once, after the view has arrived and before the first render.
 
-  A hidden node is still a DOM node and still a cascade cost; a removed one is neither. The perforation alone is
-  seventeen boxes whose entire job is to say that a second sheet hangs off this edge, and in this mode none does.
+  A hidden node is still a DOM node and still a cascade cost; a removed one is neither.
 
   What this buys, in the two units that matter on this page:
     - the record sheet is GONE, so a hover costs one page rebuild instead of two;
     - there is no fold to play, so the picker opens with ONE render instead of the two `flip` needs.
 
-  THE PADDING IS THE SAME IN BOTH MODES NOW. It used to be widened here, because the 30px that cleared the fold
-  was 30px the grid could have back and it bought five pixels on every tile. The tile no longer takes what is
-  left over - it is vanilla's 69 either way - so the room a missing fold frees buys a COLUMN when there is one
-  to be had, and nothing when there is not.
 */
 function soloShell() {
   if (!solo()) return;
@@ -368,8 +359,6 @@ function soloShell() {
   if (page) page.remove();
   const fold = $('foldL');
   if (fold) fold.remove();
-  const perf = $('perf');
-  if (perf) perf.remove();
 
   // Nothing is waiting for a fold, so the first render is the finished page.
   opened = true;
@@ -406,9 +395,7 @@ function gridRoom() {
   return listRoom() - GRID_INSET;
 }
 
-/** How many of vanilla's cells the sheet holds, never fewer than the design's five - see PER_ROW. A cell is a
-    tile and a gap; the last one on the line needs no gap after it, which is what the addition is for. On a 420
-    card this is 367.5 + 5 over 74, and the answer is 5. */
+/** How many tiles the sheet holds. The last one on a line needs no gap after it. */
 function gridCols() {
   return Math.max(PER_ROW_MIN, Math.floor((gridRoom() + TILE_GAP) / (TILE + TILE_GAP)));
 }
@@ -419,19 +406,22 @@ function gridCols() {
   CHIP WIDTHS ARE ESTIMATED, NOT MEASURED, and that is the only option here. There is no flex-wrap in this
   engine, so a row of chips either runs off the sheet or gets chunked in script - and chunking needs to know how
   wide each chip will be BEFORE it is laid out. `el.rect()` reports the last render, which is a frame too late.
-  Six per em plus the padding matches the sheet's font closely enough that a row breaks one chip early at
+  The estimate per letter matches the sheet's font closely enough that a row breaks one chip early at
   worst, and one chip early is invisible while one chip late is a word sliced in half at the edge of the board.
 */
-const CHIP_PAD = 28;
-
-function chipWidth(label) {
-  return Math.round(letters(label) * 7.4) + CHIP_PAD;
+function chipWidth(label, icon) {
+  return Math.round(letters(label) * 7.9) + 23 + (icon ? 23 : 0);
 }
 
-function chip(row, label, on, act) {
-  const button = el('button', 'chip' + (on ? ' on' : ''), label);
+/** `icon` is a picture's name, `gold` keeps it golden like the star on a tile. */
+function chip(row, label, on, act, icon, gold) {
+  const button = el('button', 'chip' + (on ? ' on' : ''), icon ? undefined : label);
+  if (icon) {
+    button.appendChild(img('chip-icon' + (gold ? ' gold' : on ? ' on' : ''), icon));
+    button.appendChild(el('span', 'chip-word', label));
+  }
   button.addEventListener('click', () => { act(); render(); });
-  row.push({ node: button, width: chipWidth(label) });
+  row.push({ node: button, width: chipWidth(label, icon) });
   return button;
 }
 
@@ -483,7 +473,10 @@ function renderChips(rows) {
 function seedChips() {
   const wanted = [];
 
-  chip(wanted, say('Favorites'), f.fav, () => { f.fav = !f.fav; remember(); });
+  chip(wanted, say('Favorites'), f.fav, () => { f.fav = !f.fav; remember(); }, 'star.png', true);
+
+  chip(wanted, say(SORTS[sort] || SORTS[0]), sort !== 0,
+       () => { sort = (sort + 1) % SORTS.length; remember(); }, 'sort.png');
 
   /*
     THERE IS NO VANILLA/BRED CHIP, AND THAT IS THE POINT OF THE SECTIONS.
@@ -494,15 +487,7 @@ function seedChips() {
     second line.
   */
 
-  // What the dock has ticked, said on the sheet the player is looking at. Clicking it clears them, which is the
-  // only thing this chip could usefully do that the dock does not already do better.
-  //
-  // ALWAYS DRAWN, EVEN AT ZERO. Appearing only once something was ticked made the chip row change width the
-  // moment a filter went on, which moved `Favorites` under the pointer - and the row is where a player looks to
-  // find out whether a filter IS on, so the one state worth showing is the one that was being hidden.
   const ticked = f.fx.length + f.tags.length;
-  chip(wanted, ticked ? say('Effects') + ' ' + ticked : say('Effects'), ticked > 0,
-       () => { f.fx.length = 0; f.tags.length = 0; });
 
   if (view.hiddenCount || f.hidden) {
     chip(wanted, say('Hidden') + ' (' + (view.hiddenCount || 0) + ')', f.hidden, () => { f.hidden = !f.hidden; });
@@ -538,7 +523,7 @@ function layoutChips(box, wanted) {
       used = 0;
     }
     row.appendChild(one.node);
-    used += one.width + 6;   // the row's gap
+    used += one.width + 8;   // the row's gap
   }
 }
 
@@ -619,13 +604,7 @@ function renderDock() {
   if (defs.length === 0) { box.style.display = 'none'; return; }
   box.style.display = 'flex';
 
-  const on = f.fx.length + f.tags.length;
-
-  const head = el('div', 'dock-head');
-  head.appendChild(el('div', 'dock-name', say('Filter by effect')));
-  head.appendChild(el('div', 'dock-fill'));
-  head.appendChild(el('div', 'dock-count', on ? say('{0} on', on) : say('none on')));
-  box.appendChild(head);
+  box.appendChild(el('div', 'dock-name', say('Filter by effect')));
 
   const rows = el('div', 'dock-rows');
   box.appendChild(rows);
@@ -650,7 +629,7 @@ function renderDock() {
       used = 0;
     }
     line.appendChild(node);
-    used += w + 5;
+    used += w + 7;
   }
 }
 
@@ -891,20 +870,8 @@ function subLine(row) {
   return bits.join(' - ');
 }
 
-/** One line of facts for the resting state - what the field holds, without the full record. */
-function restLine(row) {
-  const bits = [];
-  if (row.tier) bits.push(say('Tier {0}', row.tier));
-  const n = (row.effects || []).length;
-  if (n) bits.push(n === 1 ? say('1 effect') : say('{0} effects', n));
-  if (row.yield) bits.push(row.yield + (row.harvest ? ' ' + say(row.harvest) : ''));
-  const v = money(row.value);
-  if (v) bits.push(v);
-  return bits.join(' - ');
-}
-
 /*
-  "POT 3 IS SET TO", not "SEED IS SET TO".
+  "Pot 3 is set to", not "Seed is set to".
 
   The field's own label says what KIND of thing is being chosen, which the player can already see - they are
   looking at a page of seeds. What is worth printing is which of the four pots on the clipboard this page is
@@ -912,7 +879,7 @@ function restLine(row) {
   owner - several pots selected at once, or a screen that has none - falls back to the label.
 */
 function ownerLine() {
-  return say('{0} IS SET TO', String(view.owner || view.title || say('This field')).toUpperCase());
+  return say('{0} is set to', view.owner || view.title || say('This field'));
 }
 
 /*
@@ -935,9 +902,10 @@ function renderSheet() {
   const box = $('sheet').rect();
   const text = (any ? '' : row.id) + '\n' + JSON.stringify({
     row: row,
-    rest: rest,
+    // The line above the record says what the field holds, so pointing at Any earns it only when Any is that.
+    rest: !shown || (shown === ANY && !sel),
     any: any,
-    sub: any ? '' : rest ? restLine(row) : subLine(row),
+    sub: any ? '' : subLine(row),
     owner: ownerLine(),
     room: recRoom(),
     w: Math.round(view.pageRW),
@@ -970,7 +938,7 @@ $('rows').addEventListener('click', (e) => {
   const on = e && e.target ? String(e.target.className || '') : '';
   // The controls that live INSIDE the list are not strays: the section heads sit in the scroll area with the
   // tiles, so a knob press bubbles to here and was being reported as a click that hit nothing.
-  if (on.indexOf('shot-item') >= 0 || on.indexOf('shot-any') >= 0 || on.indexOf('star') >= 0
+  if (on.indexOf('shot') >= 0 || on.indexOf('pic') >= 0 || on.indexOf('lane') >= 0 || on.indexOf('star') >= 0
       || on.indexOf('hide') >= 0 || on.indexOf('knob') >= 0) return;
   s1.call('picker.stray', on || '(unnamed)');
 });
@@ -1127,25 +1095,17 @@ function hideTip(slot) {
   if (at && at.node) at.node.style.transform = 'scaleX(0)';
 }
 
-/** Square, at vanilla's own 69. What is inside the outline is the tile less its stroke on both sides, and the
-    picture is inset from THAT by the shot's own `padding` - 1.1 - which leaves the 60x60 the game draws its
-    icon at.
-
-    An `<img>` is drawn inside its CONTENT box (Sideload/Paint/Painter.cs:1200-1208), so the padding places the
-    picture exactly where a 60px child of a 62.2px button would have sat.
-
-    ONLY THE HEIGHT IS WRITTEN HERE; the width is the tile's content box, which every tile now shares - the Any
-    tile carries the same 3.4px outline as a seed's, because in the game it is the same prefab. See tileNode for
-    the one shot that still needs a width of its own. */
+/** The size of a tile, and in a slot filter of the picture that fills it: a picture is not stretched to its box, the
+    layout runs without Unity and cannot open a PNG. */
 function sizeTile(tile, shot) {
   tile.style.width = TILE + 'px';
-  tile.style.height = TILE + 'px';
-  if (shot) shot.style.height = (TILE - 2 * TILE_INK) + 'px';
+  tile.style.height = TILE_H + 'px';
+  if (shot) shot.style.height = (TILE_H - 2 * TILE_INK) + 'px';
 }
 
 /** The pen's circle, one per line and scaled to nothing until something on the line is chosen - see choose. */
 function ringNode() {
-  const ring = img('ring', 'ring.png');
+  const ring = img(asLines() ? 'ring small' : 'ring', 'ring.png');
   ring.style.transform = 'scale(0)';
   return ring;
 }
@@ -1157,16 +1117,118 @@ function holeNode() {
   return hole;
 }
 
-/** One tile: the item's own picture, and beside it the star that makes a seed a favourite or the box that puts
-    an item on a slot filter. Pointing at it lights the label on its own line, and on the field picker also fills
-    the record on the facing sheet. */
-function tileNode(row, slot, at) {
+/** "OG Kush Seed" on a page of seeds is "OG Kush". */
+function shortName(row) {
+  const name = String(row.name || row.id);
+  return name.replace(/\s+seeds?$/i, '') || name;
+}
+
+/* How much of a name one line of a tile holds, in letters; M and W count half as much again. */
+const NAME_LINE = 11.2;
+function nameWidth(word) { return letters(word) + (word.match(/[mw]/gi) || []).length * 0.5; }
+
+/** The name as a tile can show it: two lines, broken between words like the page breaks them, and three full stops
+    where more was to come. The record has the whole name. */
+function tileName(name) {
+  const lines = [''];
+  for (const word of name.split(' ')) {
+    const last = lines.length - 1;
+    const joined = lines[last] ? lines[last] + ' ' + word : word;
+    if (nameWidth(joined) <= NAME_LINE || !lines[last]) { lines[last] = joined; continue; }
+    if (last === 0) { lines.push(word); continue; }
+    lines[last] += '...';
+    break;
+  }
+  for (let n = 0; n < lines.length; n++) {
+    if (nameWidth(lines[n]) <= NAME_LINE + 1) continue;
+    let cut = '';
+    for (const c of lines[n]) { if (nameWidth(cut + c) > NAME_LINE - 1) break; cut += c; }
+    lines[n] = cut + '...';
+  }
+  return lines.join(' ');
+}
+
+/** The number a line carries: whatever the list is ordered by, and the price otherwise. */
+function laneValue(row) {
+  if (sort === 2) return row.yield ? String(row.yield) : '';
+  if (sort === 3) return hours(row.growth);
+  return money(row.value);
+}
+
+/*
+  THE PICTURE AND THE NAME ARE ONE BUTTON, and the star stands beside it rather than in it: starring and choosing stay
+  two clicks.
+
+  `shot-item` carries no style. A test aims with it: the Any tile is a `.shot` too and is drawn first.
+*/
+function seedFrame(cls, sel, picture, name, value) {
+  const lines = asLines();
+  const box = el('div', (lines ? 'lane' : 'tile') + (sel ? ' sel' : ''));
+  const pick = el('button', 'shot ' + cls + (lines ? ' shot-lane' : ' shot-tile'));
+
+  if (lines) {
+    const thumb = el('div', 'thumb');
+    thumb.appendChild(picture);
+    pick.appendChild(thumb);
+    pick.appendChild(el('div', 'lane-name', name));
+    if (value) pick.appendChild(el('div', 'lane-value', value));
+  } else {
+    pick.appendChild(picture);
+    pick.appendChild(el('div', 'shot-name', tileName(name)));
+    sizeTile(box, null);
+  }
+
+  box.appendChild(pick);
+  return { box: box, pick: pick };
+}
+
+/** One seed, as a tile or as a line. */
+function seedNode(row, slot, at) {
+  const lines = asLines();
+  const small = lines ? ' small' : '';
+  const picture = row.icon === false
+    ? el('div', 'pic-mark' + small, initials(row.name || row.id))
+    : img('pic' + small, 's1://icon/' + row.id);
+
+  const node = seedFrame('shot-item', row.sel, picture, shortName(row), laneValue(row));
+  node.pick.addEventListener('click', () => choose(row.id, node.box, at));
+  node.pick.addEventListener('mouseenter', () => showRecord(row, slot));
+  node.pick.addEventListener('mouseleave', () => leaveRecord(slot));
+
+  const star = img('star' + (lines ? ' lane-star' : '') + (row.fav ? ' on' : ''), row.fav ? 'star.png' : 'star-line.png');
+  // Drifting onto the star has not left the seed.
+  star.addEventListener('mouseenter', () => showRecord(row, slot));
+  star.addEventListener('mouseleave', () => leaveRecord(slot));
+  star.addEventListener('click', () => {
+    if (closing) return;
+    row.fav = s1.call('picker.fav', row.id) === 'on';
+    render();
+    if (row.fav) popStar(row.id);
+  });
+  (starAt[row.id] || (starAt[row.id] = [])).push(star);
+  node.box.appendChild(star);
+
+  // Only while the Hidden chip is on: hiding is tidying up, not something done in passing.
+  if (f.hidden) {
+    const hide = el('button', 'hide' + (row.hidden ? ' on' : ''), row.hidden ? 'o' : 'x');
+    hide.addEventListener('click', () => {
+      row.hidden = s1.call('picker.hide', row.id) === 'on';
+      view.hiddenCount = (view.hiddenCount || 0) + (row.hidden ? 1 : -1);
+      render();
+    });
+    node.box.appendChild(hide);
+  }
+
+  return node.box;
+}
+
+/** One item of a slot filter: its picture and the box that puts it on the list. */
+function tileNode(row, slot) {
   // A SLOT FILTER IS A LIST, NOT A CHOICE, so its tick is not the chooser's `sel` border: the picker stays up
   // while items go on and come off, and a class change rebuilds the whole page. See `markTick`.
-  const filter = filtering();
-  const tile = el('div', 'tile' + (row.sel && !filter ? ' sel' : ''));
+  const tile = el('div', 'tile');
 
-  if (filter && row.sel) tile.style.outline = '2px solid #3c3c3c';
+  if (row.sel) tile.style.outline = '2px solid #3c3c3c';
 
   /*
     ON OR OFF THE LIST, WRITTEN ONCE AND SHARED BY BOTH TARGETS.
@@ -1193,95 +1255,51 @@ function tileNode(row, slot, at) {
   // its own, button or not (Sideload/Host/WebView.cs:1171), and the sprite is drawn inside the content box,
   // so the picture keeps exactly the pixels it had as a child.
   //
-  // `shot-item` carries no style. It exists so a test can aim at a seed: the Any tile is also a `.shot` and is
-  // drawn FIRST, so `sideload_click .shot` clears the field instead of choosing anything - which reads exactly
-  // like the click being broken, and cost a whole diagnosis round.
-  //
   // The src is supplied by the mod at open time, off the LIVE item definition - which is what lets a mod that
   // tints a seed per strain have every vial on the grid look like itself. `icon` is false when the store has
-  // none, and then the pen writes the initials rather than the tile drawing an empty box - see `.shot-mark`.
+  // none, and then the pen writes the initials rather than the tile drawing an empty box - see `.pic-mark`.
   const pick = row.icon === false
-    ? el('button', 'shot shot-item shot-mark', initials(row.name || row.id))
+    ? el('button', 'shot shot-item pic-mark', initials(row.name || row.id))
     : img('shot shot-item shot-img', 's1://icon/' + row.id);
   sizeTile(tile, pick);
-  // A picture is not stretched to its box the way a button is: the layout runs without Unity, cannot open a
-  // PNG, and an image with no width is a box of nothing. A tile carries vanilla's 3.4px outline on both sides.
-  if (row.icon !== false) pick.style.width = (TILE - 2 * TILE_INK) + 'px';
-  // NOT WHILE THE SHEET IS FOLDING AWAY - the tiles are still on screen and still take a click, and a seed
-  // chosen after the player asked to leave is written to the pot exactly as if they had meant it. On a filter
-  // that guard is inside `toggle`, on a chooser inside `choose`.
-  pick.addEventListener('click', () => {
-    if (filter) { toggle(); return; }
-    choose(row.id, tile, at);
-  });
-  // The TILE, not the seed: a favourite is on the page twice and only one of them is under the pointer.
+  pick.style.width = (TILE - 2 * TILE_INK) + 'px';
+  pick.addEventListener('click', toggle);
   pick.addEventListener('mouseenter', () => showRecord(row, slot));
   // The slip goes when the pointer does - see leaveRecord.
   pick.addEventListener('mouseleave', () => leaveRecord(slot));
   tile.appendChild(pick);
 
-  if (filter) {
-    /*
-      THE TICK BOX, IN THE CORNER THE STAR HAS ON A SEED.
+  /*
+    THE TICK BOX, IN THE CORNER THE STAR HAS ON A SEED.
 
-      A slot filter has no favourites and no star - a list of allowed items is not a list of liked ones - so
-      the corner is free for the one control this mode needs: is this item on the list.
+    A slot filter has no favourites and no star - a list of allowed items is not a list of liked ones - so
+    the corner is free for the one control this mode needs: is this item on the list.
 
-      APPENDED AFTER THE PICTURE. There is no z-index here and paint order is document order, so a box written
-      before the vial is painted underneath it.
+    APPENDED AFTER THE PICTURE. There is no z-index here and paint order is document order, so a box written
+    before the vial is painted underneath it.
 
-      BOTH BOXES ARE MADE ONCE AND NEITHER IS EVER ADDED OR REMOVED AGAIN. A click writes one `transform` on
-      the mark and one `outline` on the tile, and both are paint-only - see markTick.
-    */
-    const tick = el('div', 'tick');
-    const mark = img('tick-mark', 'tick.png');
-    if (!row.sel) mark.style.transform = 'scale(0)';
-    tick.appendChild(mark);
+    BOTH BOXES ARE MADE ONCE AND NEITHER IS EVER ADDED OR REMOVED AGAIN. A click writes one `transform` on
+    the mark and one `outline` on the tile, and both are paint-only - see markTick.
+  */
+  const tick = el('div', 'tick');
+  const mark = img('tick-mark', 'tick.png');
+  if (!row.sel) mark.style.transform = 'scale(0)';
+  tick.appendChild(mark);
 
-    tick.addEventListener('click', toggle);
-    // The box stands ON the tile, so drifting five pixels onto it has not left the item - it says so itself
-    // rather than letting the picture's own leave take the label away.
-    tick.addEventListener('mouseenter', () => showRecord(row, slot));
-    tick.addEventListener('mouseleave', () => leaveRecord(slot));
+  tick.addEventListener('click', toggle);
+  // The box stands ON the tile, so drifting five pixels onto it has not left the item - it says so itself
+  // rather than letting the picture's own leave take the label away.
+  tick.addEventListener('mouseenter', () => showRecord(row, slot));
+  tick.addEventListener('mouseleave', () => leaveRecord(slot));
 
-    (tickAt[row.id] || (tickAt[row.id] = [])).push({ tile: tile, mark: mark });
-    tile.appendChild(tick);
-  } else {
-    // The same trade as the vial above: one box, not two. The button was fifteen pixels so that the mark had a
-    // target around it, and the picture is still eleven - the four pixels are the image's own `padding` now.
-    const star = img('star' + (row.fav ? ' on' : ''), 'star.png');
-    // The star stands ON the tile, so drifting five pixels onto it has not left the seed - it says so itself
-    // rather than letting the picture's own leave take the slip away.
-    star.addEventListener('mouseenter', () => showRecord(row, slot));
-    star.addEventListener('mouseleave', () => leaveRecord(slot));
-    star.addEventListener('click', () => {
-      if (closing) return;
-      row.fav = s1.call('picker.fav', row.id) === 'on';
-      render();
-      if (row.fav) popStar(row.id);
-    });
-    (starAt[row.id] || (starAt[row.id] = [])).push(star);
-    tile.appendChild(star);
-  }
-
-  // Only while the Hidden chip is on, and that chip is the seed picker's - see filterChips. A tile is
-  // fifty-seven pixels wide and cannot carry two permanent buttons, and hiding things is a tidying-up job
-  // rather than something done in passing.
-  if (f.hidden && !filter) {
-    const hide = el('button', 'hide' + (row.hidden ? ' on' : ''), row.hidden ? 'o' : 'x');
-    hide.addEventListener('click', () => {
-      row.hidden = s1.call('picker.hide', row.id) === 'on';
-      view.hiddenCount = (view.hiddenCount || 0) + (row.hidden ? 1 : -1);
-      render();
-    });
-    tile.appendChild(hide);
-  }
+  (tickAt[row.id] || (tickAt[row.id] = [])).push({ tile: tile, mark: mark });
+  tile.appendChild(tick);
 
   return tile;
 }
 
 /*
-  A grid of tiles, five to a line. There is no wrapping here, so the lines are made rather than found.
+  A grid of tiles, or one seed to a line. There is no wrapping here, so the lines are made rather than found.
 
   The FIRST grid drawn takes the Any tile as its first box, which is why the column is counted rather than
   taken from the index: past that tile every seed on the line sits one column further right, and the column is
@@ -1302,7 +1320,7 @@ function grid(box, rows) {
 
   const open = () => {
     close();
-    line = el('div', 'line');
+    line = el('div', filtering() ? 'line tight' : 'line');
     // The facing sheet says the name, and filling a slip rebuilds the page - so the pad has none.
     tip = solo() ? tipNode() : null;
     ring = filtering() ? null : ringNode();
@@ -1316,10 +1334,9 @@ function grid(box, rows) {
   for (const row of rows) {
     if (!line || col === PER_ROW) open();
 
-    // Numbered as it is built - see `shownAt`. Never from the index: the same seed is drawn in Favourites and
-    // again in its tier group, and those two tiles have to be able to answer differently.
+    // Numbered as it is built - see `shownAt`. Never from the index, which starts over in every section.
     const slot = ++slots;
-    line.appendChild(tileNode(row, slot, { ring: ring, col: col }));
+    line.appendChild(filtering() ? tileNode(row, slot) : seedNode(row, slot, { ring: ring, col: col }));
 
     // Where this tile's label is and how it is placed, so a hover can fill it without the grid being rebuilt to
     // find it - see `tipAt`.
@@ -1362,34 +1379,12 @@ function tierKnob(head) {
   head.appendChild(knob);
 }
 
-/** Orders the tiles inside every group. Independent of the tier control on purpose - both can be set at once. */
-function sortKnob(head) {
-  const knob = el('button', 'knob' + (sort !== 0 ? ' on' : ''), say(SORTS[sort] || SORTS[0]));
-  knob.addEventListener('click', () => {
-    sort = (sort + 1) % SORTS.length;
-    remember();
-    render();
-  });
-  head.appendChild(knob);
-}
-
-/*
-  A section head: the name in the hand, the hairline, then whatever orders what is under it, then the count.
-
-  THE HAIRLINE COMES SECOND, NOT LAST. With the knobs pressed up against the label the head read as a title
-  with two buttons welded to it and a stroke trailing off to the right. The rule runs from the name to the
-  controls, which is what makes the controls belong to the count end of the line rather than to the name.
-
-  THE CONTROLS ARE THE MOD SECTION'S. Favourites and the game's own seeds carry a name, a rule and a number and
-  nothing else - there is no tier to order there, and a sort control repeated over every heading is three
-  copies of one switch.
-*/
-function sectionHead(box, name, count, withTier, withSort) {
+/** A section head: the name, a line, the tier control where there are tiers, the count. */
+function sectionHead(box, name, count, withTier) {
   const head = el('div', 'section');
   head.appendChild(el('div', 'section-name', name));
   head.appendChild(el('div', 'section-fill'));
   if (withTier) tierKnob(head);
-  if (withSort) sortKnob(head);
   head.appendChild(el('div', 'section-count', String(count)));
   box.appendChild(head);
 }
@@ -1405,7 +1400,7 @@ function tiersOf(rows) {
 /** One mod's section: its heading, then a group per tier that is actually in the list. */
 function modSection(box, key, rows) {
   const tiers = tiersOf(rows);
-  sectionHead(box, tabLabel(key), rows.length, tierGroups && tiers.length > 1, true);
+  sectionHead(box, tabLabel(key), rows.length, tiers.length > 1);
 
   if (!tierGroups) { grid(box, rows); return; }
 
@@ -1450,14 +1445,11 @@ function takeLead() {
 /** The way out of the field: an empty frame with a cross in it, the way the game draws its own None. */
 function anyTile() {
   const at = { ring: null, col: 0 };
-  const tile = el('div', 'tile any' + (view.none.sel ? ' sel' : ''));
-  const pick = el('button', 'shot shot-any');
-  pick.appendChild(el('span', 'shot-cross', 'X'));
-  pick.addEventListener('click', () => choose('', tile, at));
-  pick.addEventListener('mouseenter', () => showRecord(ANY));
-  tile.appendChild(pick);
-  sizeTile(tile, pick);
-  return { tile: tile, at: at };
+  const node = seedFrame('shot-any', view.none.sel, img('pic-cross' + (asLines() ? ' small' : ''), 'cross.png'),
+                         say(view.none.name || 'Any'), '');
+  node.pick.addEventListener('click', () => choose('', node.box, at));
+  node.pick.addEventListener('mouseenter', () => showRecord(ANY));
+  return { tile: node.box, at: at };
 }
 
 /* ---- the filter list ------------------------------------------------------------------------------------- */
@@ -1559,67 +1551,25 @@ function renderRows(rows) {
   // five seeds; over three hundred items it is a heading that groups nothing.
   if (filtering()) { renderFilterRows(box, rows); return; }
 
-  // Favourites first, from both halves - a vanilla seed can be starred too - and they stay in their own section
-  // as well, which is what the game's product page does with a starred product.
+  // Every seed stands on the page once. The starred ones come first, beside the way out of the field.
   const favs = rows.filter((r) => r.fav);
-  const vanilla = rows.filter((r) => r.vanilla);
-  const modded = rows.filter((r) => !r.vanilla);
+  const vanilla = rows.filter((r) => r.vanilla && !r.fav);
+  const modded = rows.filter((r) => !r.vanilla && !r.fav);
 
-  // Headings only where there is something under them, so a filter that empties one half does not leave a label
-  // standing over nothing.
-  // ONE SECTION PER MOD, not one for "everything a mod added". Two strain catalogues installed at once used to
-  // land in the same heap under the same heading; the category each mod registered is the split it asked for.
+  // One section per mod: the category each mod registered is the split it asked for.
   const keys = [];
   for (const row of modded) if (keys.indexOf(row.tab || '') < 0) keys.push(row.tab || '');
 
-  // The sort control belongs to a mod's section - see sectionHead. With no mod installed there is no such
-  // section, and the switch would have nowhere to live at all, so on that save the game's own seeds carry it.
-  const orphanSort = keys.length === 0;
+  // The game's own seeds alone need no heading.
+  if (keys.length === 0) { grid(box, favs.concat(vanilla)); return; }
 
-  if (favs.length) {
-    sectionHead(box, say('Favorites'), favs.length, false, false);
-    grid(box, favs);
-  }
-
+  // Also without a favourite: the way out of the field belongs to no section.
+  grid(box, favs);
   if (vanilla.length) {
-    sectionHead(box, say('Vanilla seeds'), vanilla.length, false, orphanSort);
+    sectionHead(box, say('Vanilla seeds'), vanilla.length, false);
     grid(box, vanilla);
   }
-
   for (const key of keys) modSection(box, key, modded.filter((row) => (row.tab || '') === key));
-}
-
-/* ---- the head -------------------------------------------------------------------------------------------- */
-
-/*
-  "SEED" STANDS IN THE MIDDLE OF THE SHEET, and that is not what a row of three flex items does on its own.
-
-  With the title at `flex: 1` between Back and the count, its middle is the middle of what those two LEFT OVER -
-  Back is fifty-five pixels and a count is seven, so the word sat twenty-four pixels right of the sheet's middle
-  and moved again the moment the count went from "7" to "12 of 723". The design's own head has it centred on the
-  sheet, and a title that shifts when a filter is typed is a title nobody can find twice.
-
-  So the narrower end is padded out to the width of the wider one. What is left for the title is then equal on
-  both sides, whatever either end says, and its middle is the sheet's.
-
-  MEASURED, NOT ESTIMATED. `rect()` answers for the LAST render, which is exactly right for these two: neither
-  is ever rebuilt - the head is markup and a render only writes text into it - so their widths are a frame old
-  only in the render where the count's own text changed, and correct in every other. The fallbacks are for the
-  very first render, before anything has been laid out at all and every rect reads as zero.
-*/
-function widthOf(node, fallback) {
-  if (!node || typeof node.rect !== 'function') return fallback;
-  const box = node.rect();
-  const w = box ? Math.round(box.width) : 0;
-  return w > 0 ? w : fallback;
-}
-
-function centreHead() {
-  const back = widthOf($('back'), 56);
-  const count = widthOf($('count'), letters($('count').textContent) * 7);
-
-  $('padL').style.width = Math.max(0, count - back) + 'px';
-  $('padR').style.width = Math.max(0, back - count) + 'px';
 }
 
 /* Longer than the frame a render is laid out in. */
@@ -1634,9 +1584,7 @@ function render() {
 
   shell();
 
-  // Counted off the sheet the mod measured, before anything is laid out against it. The tile itself is not
-  // divided out of anything - it is vanilla's 69 on any sheet.
-  PER_ROW = gridCols();
+  geometry();
 
   // The second sheet, and everything that only exists to fill it. On one sheet those nodes are not hidden,
   // they are gone - see soloShell - so this is not a saving, it is the difference between working and throwing.
@@ -1648,7 +1596,7 @@ function render() {
   const rows = visible();
   const all = (view.rows || []).length;
   $('count').textContent = rows.length === all ? String(all) : say('{0} of {1}', rows.length, all);
-  centreHead();
+  if (!filtering()) $('view').src = listView ? 'tiles.png' : 'rows.png';
 
   renderChips(rows);
   renderRows(rows);
@@ -1821,6 +1769,13 @@ function findCatchUp() {
 // Wrapped, not passed: a click hands the listener an event object, and shut() reads its argument.
 $('back').addEventListener('click', () => shut());
 
+$('view').addEventListener('click', () => {
+  if (closing) return;
+  listView = !listView;
+  remember();
+  render();
+});
+
 // Escape and right-click. The mod holds the exit for the length of the fold rather than tearing the surface
 // down under it - see shut() and SurfacePicker.RequestClose.
 s1.on('picker.shut', shut);
@@ -1874,6 +1829,9 @@ function iconsCatchUp() {
 }
 
 load();
+
+// A slot filter has tiles only.
+if (filtering()) $('view').remove();
 
 // Before the first render: it takes the second sheet OUT of the document, and everything below is laid out
 // against a page that no longer has one.

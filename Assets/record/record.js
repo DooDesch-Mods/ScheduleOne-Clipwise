@@ -17,46 +17,52 @@ function fact(box, key, value) {
   box.appendChild(line);
 }
 
-function hours(n) {
-  const v = Number(n) || 0;
-  // "12 h", with the space: the number is written in the hand and the unit is printed, so they are two marks
-  // rather than one word.
-  return v > 0 && v < 2000000000 ? v + ' h' : '';
+/** One line of the record: an icon, what it is, the value at the far end. */
+function stat(box, icon, key, value, tight) {
+  if (!value) return;
+  const cls = tight ? ' tight' : '';
+  const line = el('div', 'stat' + cls);
+  line.appendChild(img('stat-icon' + cls, icon));
+  line.appendChild(el('div', 'stat-k' + cls, key));
+  line.appendChild(el('div', 'stat-v' + cls, value));
+  box.appendChild(line);
 }
 
-/** The vial, or the frame with the letter in it when there is no item to show a picture of. Smaller in the
-    resting card, where it shares a line instead of heading a record. */
-function budNode(row, any, rest) {
-  if (any) return el('div', 'rec-any', 'X');
-  const small = rest ? ' small' : '';
-  if (row.icon === false) return el('div', 'rec-mark' + small, initials(row.name || row.id));
-  return img('rec-bud' + small, 's1://icon/' + row.id);
-}
+/** The picture, the name and one line under it. Answers the name's column, where the effects go. */
+function recTop(box, row, any, sub) {
+  const top = el('div', 'rec-top');
 
-/** The head block every state shares: picture, name, one line under it. In the resting card the name is
-    written smaller, because it shares the block with the line that says which field it belongs to.
-
-    ANSWERS THE NAME'S COLUMN, not the block: the effect pills are written under the name and have to start
-    where it does, which they cannot do from outside it. */
-function recTop(box, row, any, sub, rest) {
-  const top = el('div', 'rec-top' + (rest ? ' spaced' : ''));
-  top.appendChild(budNode(row, any, rest));
+  const bud = el('div', 'rec-bud');
+  if (any) bud.appendChild(img('rec-cross', 'cross.png'));
+  else if (row.icon === false) bud.appendChild(el('div', 'rec-mark', initials(row.name || row.id)));
+  else bud.appendChild(img('rec-img', 's1://icon/' + row.id));
+  top.appendChild(bud);
 
   const id = el('div', 'rec-id');
-  const wide = letters(row && (row.name || row.id));
-  const name = 'rec-name' + (wide > 23 ? ' longer' : rest ? ' small' : wide > 17 ? ' long' : '') + (any ? ' dim' : '');
-  id.appendChild(el('div', name, any ? say((row && row.name) || 'Any') : (row.name || row.id)));
+  const name = any ? say(row.name || 'Any') : String(row.name || row.id).replace(/\s+seeds?$/i, '');
+  const wide = letters(name);
+  id.appendChild(el('div', 'rec-name' + (wide > 26 ? ' longer' : wide > 13 ? ' long' : ''), name));
   if (sub) id.appendChild(el('div', 'rec-sub', sub));
   top.appendChild(id);
 
-  // ONLY IN THE RESTING CARD. On the record it hung in the far top corner of the sheet, a gold mark with
-  // nothing beside it - the grid already stars the tile the pointer is on, and saying it twice on one screen
-  // reads as a stray. In the resting card it belongs: that block is the state of the field, and whether the
-  // field's own seed is a favourite is part of it.
-  if (rest && !any && row.fav) top.appendChild(img('rec-star', 'star.png'));
-
   box.appendChild(top);
   return id;
+}
+
+/** The effects under the name, cut into rows here because there is no flex-wrap. */
+function pillsNode(id, effects) {
+  let line = null;
+  let used = 0;
+  for (const e of effects || []) {
+    const w = dchipWidth(e);
+    if (!line || used + w > now.room) {
+      line = el('div', 'pill-row');
+      id.appendChild(line);
+      used = 0;
+    }
+    line.appendChild(el('span', 'pill', cap(e)));
+    used += w + 6;
+  }
 }
 
 /** The two parents of a cross, as the mod wrote them: "A x B". A vanilla seed has no note and gets no cells. */
@@ -73,7 +79,7 @@ function crossNode(box, note) {
   a.appendChild(el('div', 'parent-v', parts[0]));
   row.appendChild(a);
 
-  row.appendChild(el('div', 'cross-x', 'x'));
+  row.appendChild(img('cross-x', 'cross.png'));
 
   const b = el('div', 'parent');
   b.appendChild(el('div', 'parent-k', say('PARENT')));
@@ -83,87 +89,36 @@ function crossNode(box, note) {
   box.appendChild(row);
 }
 
-/** BUDS / TIME / VALUE / TIER, in four equal cells. A cell with no number says so with a dash rather than
-    disappearing - four cells that move about are harder to read than one that is empty. */
-function cellsNode(box, row) {
-  const cells = el('div', 'cells');
-
-  const four = [
-    [say('BUDS'), row.yield ? String(row.yield) : '-'],
-    [say('TIME'), hours(row.growth) || '-'],
-    [say('VALUE'), money(row.value) || '-'],
-    [say('TIER'), row.tier ? String(row.tier) : '-'],
-  ];
-
-  for (const [k, v] of four) {
-    const cell = el('div', 'cell');
-    cell.appendChild(el('div', 'cell-k', k));
-    cell.appendChild(el('div', 'cell-v', v));
-    cells.appendChild(cell);
-  }
-
-  box.appendChild(cells);
-}
-
+/** What the pointer is on, or what the field holds while it is on nothing. */
 function draw() {
   const box = $('sheet');
   box.replaceChildren();
   if (!now) return;
 
-  // ---- hovered: the full record of whatever the pointer is on
   const row = now.row;
-  if (!now.rest) {
-    const id = recTop(box, row, false, now.sub);
+  if (now.rest) box.appendChild(el('div', 'rec-head', now.owner));
 
-    // Chunked in script like every other row of things on this page: there is no flex-wrap here, and a strain
-    // with eight effects would otherwise run off the sheet and be clipped without a mark to say so. Chunked
-    // against the NAME'S column rather than the sheet, because that is where they stand.
-    if (row.effects && row.effects.length) {
-      const room = now.room;
-      let line = null;
-      let used = 0;
-      for (const e of row.effects) {
-        const w = dchipWidth(e);
-        if (!line || used + w > room) {
-          line = el('div', 'pill-row');
-          id.appendChild(line);
-          used = 0;
-        }
-        line.appendChild(el('span', 'pill', cap(e)));
-        used += w + 6;
-      }
-    }
+  const id = recTop(box, row, now.any, now.sub);
+  if (!now.any) pillsNode(id, row.effects);
+  box.appendChild(img('rec-rule', 'rule.png'));
 
-    box.appendChild(img('rec-rule', 'rule.png'));
-
-    crossNode(box, row.note);
-    cellsNode(box, row);
-
-    // The rest of what is known, under the numbers rather than instead of them. Same rule as ever: no value,
-    // no row - and whatever the registering mod answered goes last, so it cannot push the game's own facts off
-    // the top of the sheet.
-    fact(box, say('PRODUCT'), row.product);
-    fact(box, say('TYPE'), row.drug);
-    fact(box, say('BUY'), money(row.buy));
-    if (row.disc === false) fact(box, say('DISCOVERED'), say('not yet'));
-    for (const extra of row.facts || []) fact(box, extra.k, extra.v);
+  if (now.any) {
+    box.appendChild(el('div', 'rec-hint', say('Point at a seed to read it here.')));
     return;
   }
 
-  // ---- resting, and the Any state, which is the same block with a dashed frame instead of a picture
-  //
-  // Resting says what the FIELD holds, not what the pointer last touched: with nothing hovered the useful
-  // question is "what is this pot set to", and the answer was previously nowhere on the screen.
-  const isAny = now.any;
+  // A bred seed has parents and its mod's own facts as well, so its lines stand closer together.
+  const facts = row.facts || [];
+  const tight = !!row.note || facts.length > 0;
 
-  // Boxed, so it reads as the state of the field rather than as the record of a seed. The frame is empty when
-  // nothing is planted, the same way the Any tile is.
-  const card = el('div', 'rec-card' + (isAny ? ' any' : ''));
-  card.appendChild(el('div', 'rec-head', now.owner));
-  recTop(card, row, isAny, now.sub, true);
-  box.appendChild(card);
-
-  box.appendChild(el('div', 'rec-gap', say('Point at a seed to read it here.')));
+  crossNode(box, row.note);
+  stat(box, 'buds.png', cap(say(row.harvest || 'buds')), row.yield ? String(row.yield) : '', tight);
+  stat(box, 'time.png', say('Growth time'), hours(row.growth), tight);
+  stat(box, 'value.png', say('Sells for'), money(row.value), tight);
+  stat(box, 'buy.png', say('Seed price'), money(row.buy), tight);
+  stat(box, 'type.png', say('Type'), row.drug, tight);
+  if (row.disc === false) fact(box, say('DISCOVERED'), say('not yet'));
+  for (const extra of facts) fact(box, extra.k, extra.v);
 }
 
 function show(text) {

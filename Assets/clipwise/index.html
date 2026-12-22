@@ -1,67 +1,33 @@
 <link rel="stylesheet" href="app.css">
 
 <!--
-  A PAD, LYING ON VANILLA'S OWN CLIPBOARD.
+  TWO SHEETS OF PAPER ON THE GAME'S CLIPBOARD. The board is the game's and is not drawn here. The left page lies
+  exactly where the game's own card lies; the right page is the same size and folds out past the edge of the board.
 
-  The board is the game's and is not drawn here at all. What is drawn is the pad on it: the left page is the
-  pad's top sheet - perforation down its right edge, the stack of sheets under it showing along the bottom -
-  and the right page is the next sheet, exactly the same size, hanging off that fold and lying past the right
-  edge of the board.
+  The widths are not in the stylesheet: a page cannot measure its own viewport, so the mod measures the game's card
+  and sends the numbers with the view - see `pageW` and `pageRW` in SurfacePicker.ViewJson.
 
-  Not a binder and not a notebook. There is no spine, no ring, no tab rail and no cover: those belong to an
-  object the player is not holding.
+  Paint order is document order, so the fold is written first inside its page.
 
-  The widths are NOT in the stylesheet. A surface page cannot measure its own viewport, so the mod measures
-  vanilla's own card and sends the numbers with the view - see `pageW` and `pageRW` in SurfacePicker.ViewJson.
-  app.js writes them onto these boxes on the first render. With `RightShare` at 1 the two are equal, which is
-  what makes the second sheet the same sheet of paper rather than a panel beside it.
-
-  ORDER IS PAINT ORDER. There is no z-index in this engine, so the fold, the perforation and the stack are
-  written FIRST inside their page and everything else paints over them.
-
-  ONE SHEET FOR A SLOT FILTER. A filter is a list built by ticking, not one choice, and the second sheet is a
-  record of whatever the pointer is on - which is a page that has to be laid out again on every hover. So in
-  that mode `#pageR`, `#foldL` and `#perf` are REMOVED from the document at boot (see `soloShell` in app.js),
-  not hidden: a removed node is not a uGUI box and never costs a layout pass again. What is left is exactly
-  vanilla's own card, at vanilla's own size, and nothing hangs off its right edge to justify a perforation.
+  A slot filter has one sheet: `#pageR` and `#foldL` are removed at boot, see `soloShell` in app.js.
 -->
 <div class="pad" id="spread">
 
   <div class="page left" id="pageL">
-
-    <!-- The fold, drawn inside the sheet rather than between the sheets: a 20px gradient into the crease, with
-         the perforation punched through it. -->
     <div class="fold-l" id="foldL"></div>
-    <div class="perf" id="perf">
-      <i class="hole"></i><i class="hole"></i><i class="hole"></i><i class="hole"></i>
-      <i class="hole"></i><i class="hole"></i><i class="hole"></i><i class="hole"></i>
-      <i class="hole"></i><i class="hole"></i><i class="hole"></i><i class="hole"></i>
-      <i class="hole"></i><i class="hole"></i><i class="hole"></i><i class="hole"></i>
-    </div>
 
-    <!-- The sheets underneath, seen along the bottom edge. Deepest first. -->
-    <div class="stack-b"></div>
-    <div class="stack-a"></div>
-    <div class="stack-edge"></div>
-
-    <!-- The two empty spans are what centre the title on the SHEET rather than in the room left over beside
-         Back and the count - see centreHead in app.js. Their width is written per render. -->
     <div class="head">
-      <button class="back" id="back" data-l10n>&lt; Back</button>
-      <span class="head-pad" id="padL"></span>
+      <img class="back" id="back" src="back.png">
       <span class="head-title" id="title">Seed</span>
-      <span class="head-pad" id="padR"></span>
       <span class="head-count" id="count"></span>
+      <img class="view" id="view" src="rows.png">
     </div>
+    <img class="rule" id="rule" src="rule.png">
 
-    <!-- WRITTEN ON A RULED LINE, not in a box: this is a pad, and the search is the line at the top of it.
-         Its baseline rule is also the ONLY rule under the head - a second one above it drew two heavy strokes
-         eight pixels apart, which is a form with a mistake on it rather than a pad.
-
-         No data-typing. The field keeps the caret whenever nothing else holds one, and a caret in a field is
-         what stops the GAME seeing keys at all - including the Escape that closes this page. Click to type. -->
+    <!-- No data-typing: the field would keep the caret whenever nothing else holds one, and a caret in a field stops
+         the game from seeing keys, the Escape that closes this page included. -->
     <div class="find-line">
-      <span class="find-label" data-l10n>Search</span>
+      <img class="find-icon" src="find.png">
       <input class="find" id="find" maxlength="40" placeholder="name, effect, cross..." data-l10n>
     </div>
 
@@ -72,14 +38,11 @@
 
   <!-- `shut` is the folded state the opening effect starts from - see app.js. -->
   <div class="page right shut" id="pageR">
-
-    <!-- The other half of the crease: 30px, dark at the fold and lightening into the sheet. -->
     <div class="fold-r"></div>
 
-    <!-- The record: whatever the pointer is on, or what the field is set to when it is on nothing. -->
+    <!-- Empty: the record is drawn by Assets/record, which lies over this box and is as tall as it. -->
     <div class="sheet" id="sheet"></div>
 
-    <!-- Docked at the foot in every one of those states, so it never moves under the pointer. -->
     <div class="dock" id="fx"></div>
   </div>
 

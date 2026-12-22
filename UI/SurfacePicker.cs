@@ -861,6 +861,7 @@ namespace Clipwise.UI
             Prefs.UserPrefs.OnlyDiscovered = parts[2] == "1";
             if (parts.Length > 3) Prefs.UserPrefs.TierGroups = parts[3] == "1";
             if (parts.Length > 4) Prefs.UserPrefs.TierDescending = parts[4] == "1";
+            if (parts.Length > 5) Prefs.UserPrefs.ListView = parts[5] == "1";
             Prefs.UserPrefs.Flush();
             return "ok";
         }
@@ -913,6 +914,7 @@ namespace Clipwise.UI
               // rather than a mode of the first: a player can ask for tier 5 at the top AND A-Z inside it.
               .Append(",\"group\":").Append(Prefs.UserPrefs.TierGroups ? "true" : "false")
               .Append(",\"dir\":").Append(Prefs.UserPrefs.TierDescending ? "true" : "false")
+              .Append(",\"list\":").Append(Prefs.UserPrefs.ListView ? "true" : "false")
               .Append(",\"hiddenCount\":").Append(Prefs.UserPrefs.HiddenCount)
               // The tooltip preference outlived the card it was written for: the bubble beside a tile is the
               // same thing in the same place, so the same switch turns it off.

@@ -35,6 +35,9 @@ namespace Clipwise.Prefs
         /// <summary>Highest tier first. Independent of <see cref="sortMode"/>, which orders the tiles INSIDE
         /// each group, so both can be set at once.</summary>
         public bool tierDescending;
+
+        /// <summary>Seeds as lines instead of tiles.</summary>
+        public bool listView;
     }
 
     /// <summary>
@@ -71,6 +74,12 @@ namespace Clipwise.Prefs
         {
             get => _data.tierDescending;
             set { if (_data.tierDescending != value) { _data.tierDescending = value; _dirty = true; } }
+        }
+
+        public static bool ListView
+        {
+            get => _data.listView;
+            set { if (_data.listView != value) { _data.listView = value; _dirty = true; } }
         }
 
         public static bool OnlyDiscovered

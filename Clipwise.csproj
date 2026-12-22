@@ -133,7 +133,7 @@
     <EmbeddedResource Include="Assets/record/*">
       <LogicalName>Clipwise.Assets.record.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="Assets/clipwise/app.css;Assets/clipwise/kit.js;Assets/clipwise/rule.png;Assets/clipwise/star.png">
+    <EmbeddedResource Include="Assets/clipwise/app.css;Assets/clipwise/kit.js;Assets/clipwise/rule.png;Assets/clipwise/cross.png;Assets/clipwise/buds.png;Assets/clipwise/time.png;Assets/clipwise/value.png;Assets/clipwise/buy.png;Assets/clipwise/type.png">
       <LogicalName>Clipwise.Assets.record.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="Assets/clipwise/Localization/*.json">

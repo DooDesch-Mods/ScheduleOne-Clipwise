@@ -1,48 +1,29 @@
 /*
-  A PAD ON VANILLA'S CLIPBOARD: the top sheet, and the next sheet hanging off its perforated edge.
+  TWO SHEETS OF PAPER ON THE GAME'S CLIPBOARD, in the clipboard's own hand.
 
-  COLOURS ARE VANILLA'S, not this mod's. The paper is the game's light grey, the ink is near-black and nothing
-  is tinted. A wooden board with cream paper and coloured tabs on it reads as a different game; the reference
-  for how this sits is the clipboard the player already has in their hands.
+  Everything here follows the card the game draws itself: one typeface (`game-comic`, the clipboard's Comic Neue),
+  one ink (60/60/60), a rule drawn by hand under the heading, large type and thick icons. Pale outlines are not used:
+  the paper is lit by the clipboard's lamp and washes them out. What needs an edge gets a tint instead, written as
+  see-through ink, so that it stays darker than the paper at night too.
 
-  BOTH PAGES ARE THE SAME SHEET - same grey, same padding, same rule, same size. That is the whole idea: the
-  second page is not a panel beside the card, it is the next page of the pad, folded out over the desk.
+  Sideload's CSS is a subset: no z-index (paint order is document order), no flex-wrap, no dash pattern, px and % only,
+  two stops per gradient. Every box is a flex container and the default direction is COLUMN. A compound of two classes
+  on one element arrives, a descendant selector is not reliable here.
 
-  Sideload's CSS is a subset: no z-index (paint order is document order), no hsl(), px and % only, and a
-  `linear-gradient` takes exactly two stops. Every box is a flex container and the DEFAULT direction is COLUMN,
-  so a row has to say so. `transform` exists on the paint-only list, which is what the opening effect is built
-  out of.
+  `transform` and `outline` repaint one box. Every other write rebuilds the page.
 
-  TWO FACES, AND BOTH ARE THE GAME'S OWN. `game-hand` is the clipboard's handwriting (Caveat) and carries
-  everything a person would have written on the pad: Back, the title, the section heads, names, the big
-  numbers. `game-ui` is Open Sans and carries everything printed ON the pad: labels, counts, facts.
-
-  TWO HANDS, AND THEREFORE TWO INKS. The form is printed and the entries are written onto it, so the printed
-  half keeps the card's own ink, vanilla's 60/60/60, and everything written carries a ballpoint blue:
-
-      #2b3c66   what a person wrote - Back, the title, the query, names, the big numbers
-      #3d4f78   the section heads, a shade lighter because they label rather than answer
-      #4f5e88   the same pen gone faint (4.5:1 on the paper) - a placeholder, an empty line, "Any" where a name would be
-      #e9edf5   where that writing sits on the dark hover label, with #a9b4cc for its tier
-
-  The two must not be mixed on one box: a printed label in blue reads as a mistake rather than as ink.
+  Assets/record uses this file too.
 */
 
 body {
-  /* Required. The percentage heights below need a definite basis and the root is auto-height. */
+  /* The percentage heights below need a definite basis. */
   height: 100%;
-  font-family: game-ui;
-  font-size: 15px;
-  /*
-    VANILLA'S INK, 60/60/60, the number the game's own card prints in. A Sideload surface puts a CSS colour on
-    the screen at the number it is written as, so a colour taken from vanilla is written as vanilla's number:
-    the ink, the rule and the outlines below are the game's, the paper, the fills and the blue pen are the
-    design's.
-  */
+  font-family: game-comic;
+  font-size: 17px;
   color: #3c3c3c;
 }
 
-/* ---- the pad --------------------------------------------------------------------------------------------- */
+/* ---- the two sheets -------------------------------------------------------------------------------------- */
 
 .pad {
   height: 100%;
@@ -50,8 +31,7 @@ body {
   align-items: stretch;
 }
 
-/* Widths come from the mod. `flex: none` so neither page is stretched or squeezed to fill the host - the left
-   one has to stay exactly the size of vanilla's card, because that is where it is drawn. */
+/* The widths come from the mod, which measures the game's own card. */
 .page {
   flex: none;
   height: 100%;
@@ -60,732 +40,517 @@ body {
   overflow: hidden;
 }
 
-/* ON THE CLIPBOARD THE PAPER IS THE GAME'S. The mod lays the clipboard's own sheet under both pages, so they draw
-   none, and everything that shades the paper on this page is a translucent ink rather than a grey of its own: the
-   sheet is lit by the clipboard's lamp and gets darker at night, and a painted grey would not. */
+/* On the clipboard the paper is the game's, laid under both pages by the mod. */
 .page.bare { background: transparent; }
 
-/*
-  25 IN FROM EACH SIDE, WHICH IS VANILLA'S OWN INSET. The game's `Options` grid starts 25 from the left edge of
-  the card and its `Seperator` is 25 in from both - so the left padding IS 25 and everything on the sheet lines
-  up with the card it is drawn on.
-
-  The right is 15 and not 25 because `.list` takes the other 10 for the scroll bar (LIST_PAD in app.js), which
-  the game needs no room for - its grid does not scroll at all. The head, the search line and the chips give
-  the same 10 back as a margin, so every one of them ends where the grid does.
-
-  The fold and the perforation live in the bare paper vanilla leaves to the right of its last tile: the fold
-  starts at 400 and the last outline ends at 392.5. The bottom clears the stack of sheets underneath. */
+/* 25 in from each side, like the game's card. The right is 15 because `.list` keeps the other 10 for the scroll bar;
+   what stands above the list gives them back as a margin. */
 .page.left { padding: 18px 15px 14px 25px; }
+.page.right { padding: 22px 22px 18px 34px; }
 
-/* The left padding clears the other half of the crease. */
-.page.right { padding: 20px 22px 18px 32px; }
-
-/*
-  THE OPENING EFFECT, AND WHY IT IS A SCALE RATHER THAN A ROTATION.
-
-  `transform` is on the paint-only list, so writing it from script repaints ONE box instead of rebuilding the
-  page. What the engine does not have is `@keyframes` or a third dimension, so a real rotateY is out.
-
-  What is left is the flat approximation, and on a pad it is the right one anyway: the second sheet starts
-  folded onto the crease (`scaleX(0)`) and opens out over the desk. The top sheet never moves, because a
-  transform runs after layout and can never push a sibling around.
-*/
+/* The second sheet folds out of the crease - see foldSheet in app.js. */
 .page.right { transform-origin: left center; }
-
-/* THE CLASS IS ON THE PAGE, NEVER ON AN ANCESTOR. `.pad.shut .page.right` does nothing at all here -
-   measured: the ancestor carried `shut`, the page stayed full width, and an inline `scaleX(0.35)` on the same
-   element folded it on the spot. A two-class compound on the element itself is fine; it is the DESCENDANT
-   combinator that does not arrive. */
 .page.right.shut { transform: scaleX(0); }
 
-/* ---- the fold, the perforation and the stack --------------------------------------------------------------- */
-
-/* Into the crease on the top sheet, and out of it on the one below. Two stops, because two is all a gradient
-   gets here. */
 .fold-l {
   position: absolute;
   top: 0;
   right: 0;
-  width: 20px;
+  width: 14px;
   height: 100%;
-  background: linear-gradient(90deg, rgba(60,64,72,0), rgba(60,64,72,0.16));
+  background: linear-gradient(90deg, rgba(60,64,72,0), rgba(60,64,72,0.3));
 }
 
 .fold-r {
   position: absolute;
   top: 0;
   left: 0;
-  width: 30px;
+  width: 28px;
   height: 100%;
-  background: linear-gradient(90deg, rgba(60,64,72,0.16), rgba(60,64,72,0));
+  background: linear-gradient(90deg, rgba(60,64,72,0.38), rgba(60,64,72,0));
 }
 
-/* Punched through the fold. Sixteen and not sixty: every hole is a box that is rebuilt with the page, and the
-   spacing reads as a perforation long before it reads as a row of dots. */
-.perf {
-  position: absolute;
-  top: 0;
-  right: 5px;
-  width: 5px;
-  height: 100%;
-  padding: 14px 0;
-  align-items: center;
-  justify-content: space-between;
-}
+/* ---- head ------------------------------------------------------------------------------------------------ */
 
-.hole {
-  flex: none;
-  width: 5px;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(60,64,72,0.22);
-}
-
-/* The sheets under the top one, seen along the bottom edge. Each is stepped in from the left, the way a pad
-   sits when the sheets are not quite square on each other. They run past the right edge and are clipped by the
-   page's own `overflow: hidden`, which is what keeps them out of the fold. */
-.stack-b {
-  position: absolute;
-  left: 7px;
-  bottom: 0;
-  width: 100%;
-  height: 3px;
-  background: rgba(60,64,72,0.2);
-}
-
-.stack-a {
-  position: absolute;
-  left: 3px;
-  bottom: 3px;
-  width: 100%;
-  height: 3px;
-  background: rgba(60,64,72,0.12);
-}
-
-/* The top sheet's own bottom edge, over the stack. */
-.stack-edge {
-  position: absolute;
-  left: 0;
-  bottom: 6px;
-  width: 100%;
-  height: 1px;
-  background: rgba(60,64,72,0.34);
-}
-
-/* ---- head -------------------------------------------------------------------------------------------- */
-
-/* One written line: the three parts sit on a shared baseline rather than on a shared centre, which is what
-   stops a 25px title and an 11px count reading as two rows of type in one strip. */
 .head {
   flex: none;
   flex-direction: row;
-  align-items: baseline;
-  gap: 10px;
-  height: 30px;
-  /* The scroll bar's column, given back so the head ends where the grid does - see `.page.left`. Without it the
-     title, which is centred in this row, sits 5px right of the middle of the card. */
+  align-items: center;
+  height: 36px;
   margin-right: 10px;
 }
 
 .back {
   flex: none;
-  height: 26px;
-  padding-right: 6px;
-  font-family: game-hand;
-  font-size: 24px;
-  color: #2b3c66;
-  background: transparent;
-  align-items: center;
-  white-space: nowrap;
+  width: 36px;
+  height: 36px;
+  padding: 5px;
+  margin-left: -5px;
+  border-radius: 8px;
+  color: #3c3c3c;
 }
 
-.back:hover { color: #55648c; }
+.back:hover { background: rgba(60,64,72,0.14); }
 
-/* The narrower end of the head, padded out to the width of the wider one, so what is left over for the title is
-   the same on both sides and its middle is the sheet's middle. Written per render - see centreHead. */
-.head-pad {
-  flex: none;
-  width: 0;
-}
-
-/* CENTRED ON THE SHEET, not in the room left beside Back and the count. It used to be the second thing, which
-   put "Seed" twenty-odd pixels right of the middle and moved it again whenever the count went from "7" to
-   "12 of 723" - a title that shifts when a filter is typed. */
 .head-title {
   flex: 1;
   min-width: 0;
-  font-family: game-hand;
-  font-size: 27px;
-  color: #2b3c66;
-  text-align: center;
+  margin-left: 8px;
+  font-size: 28px;
   white-space: nowrap;
+  overflow: hidden;
 }
 
-/* WRITTEN, NOT PRINTED. It is a tally someone put in the corner of the sheet, not a field on the form - the
-   whole head row is one hand, and a sans number at the end of it broke the line in two. */
 .head-count {
   flex: none;
-  font-family: game-ui;
-  font-size: 13px;
-  color: #454951;
-  text-align: right;
+  font-size: 17px;
+  color: #565a61;
   white-space: nowrap;
-  font-weight: 500;
 }
 
-/* ---- the search line --------------------------------------------------------------------------------------- */
+/* Tiles or lines. Shows the view a click leads to. */
+.view {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+  margin-left: 10px;
+  border-radius: 8px;
+  background: rgba(60,64,72,0.12);
+  color: #3c3c3c;
+}
 
-/* A written line on the pad, not a control dropped onto it: the word, then the query on a baseline rule.
+.view:hover { background: rgba(60,64,72,0.24); }
 
-   THE RULE BELONGS TO THE LINE, NOT TO THE FIELD. On the field it started where the field did, so the word
-   `Search` stood on bare paper with the stroke beginning to its right - a box with a label beside it. On the
-   line the stroke runs the full width and both hands sit on it, which is what makes it a ruled line. */
+/* The stroke under a heading. A picture, white, tinted by `color`. */
+.rule {
+  flex: none;
+  width: 370px;
+  height: 10px;
+  margin: 2px 0 8px 0;
+  color: #3c3c3c;
+}
+
+/* ---- search and chips ------------------------------------------------------------------------------------ */
+
 .find-line {
   flex: none;
   flex-direction: row;
   align-items: center;
   gap: 8px;
-  height: 28px;
-  /* WHERE VANILLA'S RULE IS. Its `Seperator` spans y79..91 with the stroke through the middle at y85; 18 of
-     page padding + 30 of head + 10 + 28 puts this border's underside at 86, so the stroke sits at 84.4..86.
-     The 10 on the right is the scroll bar's column given back, which makes the rule 370 wide, 25 in from each
-     side - vanilla's number. */
-  margin: 10px 10px 0 0;
-  /* THINNER THAN VANILLA'S, IN VANILLA'S COLOUR. The game draws a hand-drawn line sprite
-     (`handdrawn_line_horizontal`, 370x12 on the card, 60/60/60) whose stroke measures about 5px with tapered
-     ends; a border is a flat stroke and 5px of it reads as a printed bar. The colour is the sprite's. */
-  border-bottom: 1.6px solid #3c3c3c;
+  height: 36px;
+  margin-right: 10px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: rgba(60,64,72,0.12);
 }
 
-.find-label {
+.find-icon {
   flex: none;
-  font-family: game-ui;
-  font-size: 14px;
-  color: #4f5e88;
-  white-space: nowrap;
-  font-weight: 500;
+  width: 20px;
+  height: 20px;
+  color: #565a61;
 }
 
 .find {
   flex: 1;
   min-width: 0;
-  height: 26px;
-  padding: 0 2px;
+  height: 34px;
   background: transparent;
-  /* WRITTEN, NOT TYPED. The query is the player's own hand on the pad, so it carries the handwritten face and
-     the pen's ink; the word `Search` in front of it is the dimmer hand of a form that was printed empty. */
-  font-family: game-ui;
-  font-size: 16px;
-  color: #2b3c66;
+  font-family: game-comic;
+  font-size: 18px;
+  color: #3c3c3c;
   align-items: center;
-  font-weight: 500;
 }
 
-/* The hint is drawn by the field itself rather than by a generated box - one of the four pseudo-element
-   spellings the parser accepts, and the only one this page needs. */
-.find::placeholder { color: #4f5e88; }
+.find::placeholder { color: #565a61; }
 
-/* ---- the filter chips ------------------------------------------------------------------------------------ */
-
-/* A COLUMN of rows, and the script decides where each row ends - there is no flex-wrap in this engine, and a
-   single scrolling row hid the last chip behind the edge of the clipboard with nothing to say it was there. */
 .chips {
   flex: none;
-  gap: 4px;
-  /* The scroll bar's column on the right, so a chip row ends where the grid does - see `.page.left`. */
-  margin: 10px 10px 10px 0;
+  gap: 6px;
+  margin: 8px 10px 10px 0;
 }
 
 .chip-row {
   flex-direction: row;
   align-items: center;
-  gap: 6px;
-  height: 26px;
-  min-height: 26px;
+  gap: 8px;
+  height: 30px;
+  min-height: 30px;
 }
 
-/* Written on the pad rather than printed on it, so a chip carries the hand - but not the pen: it is a control
-   the sheet came with, and only what a person WROTE onto the sheet is in ink. */
 .chip {
-  height: 25px;
-  /* Never squeezed to fit the bar: a chip narrower than its word is a chip with half a word in it. */
-  flex-shrink: 0;
-  padding: 0 12px;
-  border: 1.6px solid #3c3c3c;
-  border-radius: 13px;
-  background: transparent;
-  color: #3c3c3c;
-  font-family: game-ui;
-  font-size: 14px;
-  text-align: center;
+  flex: none;
+  flex-direction: row;
   align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: rgba(60,64,72,0.12);
+  color: #3c3c3c;
+  font-size: 16px;
   white-space: nowrap;
-  font-weight: 500;
 }
 
-.chip:hover { background: rgba(60,64,72,0.1); }
+.chip:hover { background: rgba(60,64,72,0.24); }
+.chip.on { background: #3c3c3c; color: #f4f5f6; }
 
-.chip.on {
-  background: #3c3c3c;
-  border: 1.6px solid #3c3c3c;
-  color: #e9eaec;
+.chip-icon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: #3c3c3c;
 }
+
+.chip-icon.on { color: #f4f5f6; }
+.chip-icon.gold { color: #e0a72c; }
 
 /* ---- the list -------------------------------------------------------------------------------------------- */
 
-/* THE SCROLLBAR IS DRAWN OVER THE CONTENT, NOT BESIDE IT. It takes no layout width, so with the list running
-   to its own right edge the bar sat on top of every section count and the last column of every line - the "13"
-   beside a heading was half a digit behind a grey stripe. The padding is the room it needs; `LIST_PAD` in
-   app.js is the same number, because the tile size is divided out of what is left. */
+/* The scroll bar is drawn over the content, so the list keeps 10 free for it - LIST_PAD in app.js. */
 .list {
   flex: 1;
-  /* Without this the list never shrinks and so never scrolls. */
   min-height: 0;
   padding-right: 10px;
   overflow: auto;
 }
 
-/* A section head: the name in the hand, then the two ordering controls, then the count. */
 .section {
   flex-direction: row;
   align-items: center;
-  gap: 7px;
-  padding: 4px 2px 6px 2px;
+  gap: 8px;
+  height: 30px;
+  margin: 2px 0 4px 2px;
 }
 
-/* A div on the seed picker and a BUTTON on a filter list, where pressing the class name is what folds it -
-   see foldHead. The two lines at the end are what a button needs and a div does not: without them the element
-   draws the engine's own control background, and the text hangs from the top of a box that is only as wide as
-   the word anyway, so centring it is a no-op on the div. */
 .section-name {
   flex: none;
-  font-family: game-ui;
-  font-size: 14px;
-  color: #3d4f78;
-  white-space: nowrap;
+  font-size: 19px;
+  color: #3c3c3c;
   background: transparent;
   align-items: center;
-  font-weight: 600;
+  white-space: nowrap;
 }
-
-.section-name:hover { color: #55648c; }
 
 .section-fill {
   flex: 1;
   min-width: 0;
-  height: 1px;
-  background: rgba(60,64,72,0.34);
+  height: 2px;
+  background: rgba(60,64,72,0.2);
 }
 
 .section-count {
   flex: none;
-  font-size: 12px;
-  color: #50545c;
+  font-size: 16px;
+  color: #565a61;
   white-space: nowrap;
-  font-weight: 500;
 }
 
-/* The two second-level controls. Small, printed rather than written, and off to the side: they order what is
-   under the heading and are not part of it. */
 .knob {
   flex: none;
-  height: 19px;
-  padding: 0 8px;
-  /* Darker than the mock's #b1b6bc and a fifth of a pixel thicker: an unfilled outline on lit paper is gone
-     by nightfall - see `.tile.any`. */
-  border: 1.4px solid rgba(60,64,72,0.6);
-  border-radius: 10px;
-  background: transparent;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: rgba(60,64,72,0.12);
   color: #3c3c3c;
-  font-size: 12px;
+  font-size: 14px;
   text-align: center;
   align-items: center;
+  justify-content: center;
   white-space: nowrap;
-  font-weight: 500;
 }
 
-.knob:hover { background: rgba(60,64,72,0.1); }
+.knob:hover { background: rgba(60,64,72,0.24); }
+.knob.on { background: #3c3c3c; color: #f4f5f6; }
 
-/* Filled, not shaded. A knob that is ON is the same mark as a ticked effect chip, and the sheet has one way of
-   saying "this is on": the ink filled in. */
-.knob.on {
-  border: 1.2px solid #3c3c3c;
-  background: #3c3c3c;
-  color: #e9eaec;
-}
-
-/* A tier inside a mod's own section: indented under it, with a rule carrying the count to the edge. */
 .tier {
   flex-direction: row;
   align-items: center;
-  gap: 7px;
-  padding: 1px 2px 5px 14px;
+  gap: 8px;
+  height: 24px;
+  margin: 0 0 4px 2px;
 }
 
 .tier-name {
   flex: none;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 1.3px;
-  color: #4a4e56;
+  font-size: 16px;
+  color: #565a61;
   white-space: nowrap;
 }
 
-/* The sub-rule is lighter than the section's own, so the tier reads as a division of the heading above it
-   rather than another heading of the same rank.
-
-   THE DESIGN ASKS FOR A DOTTED RULE AND THIS ENGINE HAS NO DASH PATTERN. `dotted` and `dashed` are recognised
-   as line styles and every one of them is drawn solid (Sideload/Css/StyleApplier.cs:1257-1260), so
-   `border-top: 1px dotted` and this box are the same stroke. Lighter is the only difference left to carry. */
 .tier-fill {
   flex: 1;
   min-width: 0;
   height: 1px;
-  background: rgba(60,64,72,0.34);
+  background: rgba(60,64,72,0.2);
 }
 
 .tier-count {
   flex: none;
-  font-size: 11px;
-  color: #50545c;
-  white-space: nowrap;
-  font-weight: 500;
+  font-size: 14px;
+  color: #565a61;
 }
 
-/* ---- the grid -------------------------------------------------------------------------------------------- */
-
-/*
-  ONE LINE OF FIVE, AT VANILLA'S PITCH. There is no wrapping in this engine, so the script cuts the lines and
-  this only has to lay one out.
-
-  THE NUMBERS ARE THE GAME'S GRID, NOT A CHOICE. Its `Options` GridLayoutGroup has a 74x74 cell with zero
-  spacing, and the outline drawn inside each cell is 69x69 - 2.5 of bare paper on every side. A tile here IS
-  that outline, so 69 of tile plus 5 of gap is one 74 cell, and the 2.5 to the left of the first cell is this
-  margin. Five of them run 27.5..392.5 on a 420 card, which is exactly where the game puts them.
-
-  NO INDENT UNDER A TIER HEADING, and that is the price of the 74 cell. Five cells plus vanilla's own 25 inset
-  fill the card to within 2.5px; there is nothing left to set a group in by, so a tier heading keeps its 14 and
-  its tiles stand where every other tile on the sheet does.
-*/
+/* One line of the grid; the script cuts the lines. The gaps are TILE_GAP in app.js: 8 between seeds, 5 in a slot
+   filter. */
 .line {
   flex-direction: row;
-  gap: 5px;
+  gap: 8px;
   margin-left: 2.5px;
+  margin-bottom: 8px;
+}
+
+.line.tight {
+  gap: 5px;
   margin-bottom: 5px;
 }
 
-/*
-  THE SIZE IS NOT HERE - it is written onto every tile from script, because the columns are counted off
-  whatever sheet the mod measured. See TILE in app.js; on vanilla's card it is always 69.
-
-  THIS BOX IS VANILLA'S `Outline`. The game's option button is a 74 cell holding an `Outline_RoundedEdges`
-  sprite inset 5 (69x69) in 160/160/160, and a 60x60 icon centred in the cell. The stroke measures 3.4px: the
-  sprite is 9-sliced at 102px of 512 with `pixelsPerUnitMultiplier` 30, and 102/30 is 3.4 - confirmed against
-  the game's own screenshot, where that outline is 2px wide in a shot scaled 0.626. Its sliced corner works out
-  at 255/30 = 8.5px, which is the 9px radius this page already had.
-
-  THE COLOUR COMES OUT AT VANILLA'S 160/160/160 on paper in full light, and is written as see-through ink so that it
-  stays darker than the paper in the evening: a painted 160 is lighter than the sheet by then.
-
-  THE FILL IS A BREATH OF INK. The game's tile has none - its outline stands on bare paper - and this is just
-  enough to hold a pale vial together.
-*/
+/* The frame is always there and only changes its colour, so a chosen tile keeps its size. Sizes: script. */
 .tile {
   flex: none;
-  border: 3.4px solid rgba(60,60,60,0.45);
-  border-radius: 9px;
-  background: rgba(60,64,72,0.04);
+  border: 2.5px solid transparent;
+  border-radius: 10px;
+  background: rgba(60,64,72,0.14);
 }
 
-/* Fills the last line so its tiles keep the place of every other line's. Only the colour goes: the box is
-   measured border-box, so a different border WIDTH here would change what fits inside it. */
-.tile.hole {
-  border-color: transparent;
-  background: transparent;
+.tile.sel {
+  border-color: #3c3c3c;
+  background: rgba(60,64,72,0.24);
 }
 
-/* THE SAME OUTLINE, RECOLOURED, which is all the game does: `ItemSelector.cs:126` writes 90/90/90 into the
-   Outline of the selected option and changes nothing else - same sprite, same 3.4px, one colour. So this is a
-   colour and not a second border width, which also makes it the one write this engine answers by repainting a
-   single box, in vanilla's 90/90/90. */
-.tile.sel { border-color: rgba(60,60,60,0.9); }
+.tile.hole { background: transparent; }
 
-/* The game draws the None option as an empty frame with a cross in it, and so does this.
+/* ---- what is pressed on a tile or a line ------------------------------------------------------------------ */
 
-   SOLID, THOUGH THE DESIGN ASKS FOR DASHED, and writing `dashed` would change nothing: the engine recognises
-   every CSS line style and draws all of them as one solid stroke - it has no dash pattern at all
-   (Sideload/Css/StyleApplier.cs:1257-1260). Saying `solid` is saying what is drawn.
-
-   THE SAME OUTLINE AS EVERY OTHER TILE, because in the game it is literally the same prefab: the None option
-   is an option button with its icon switched off and a 25x25 cross switched on, carrying the same outline as
-   every other option. So it declares no border of its own - only the fill goes.
-
-   A PALE OUTLINE ON LIT PAPER WAS THE FEAR, AND VANILLA'S ANSWER IS THICKNESS RATHER THAN INK. The paper is
-   lit and the ink is not - at noon the sheet renders around 193 and at 4am around 119 - and the game's own
-   160/160/160 outline still reads at 4am, measured at 154 against paper at 120 on the screenshot in #238. It
-   is 3.4px wide, which is where it gets that from; this one used to be 1.6. */
-.tile.any {
-  background: transparent;
-}
-
-/* The whole tile is the target. The star sits on top of it rather than inside, so starring and choosing
-   stay two separate clicks.
-
-   THE SHOT IS THE PICTURE ITSELF - an `<img>` for a seed, a `<button>` for one with no picture. The padding
-   is what insets the vial inside the tile: the tile is 69 with a 3.4 stroke on each side, so this box is 62.2
-   and 1.1 of padding leaves the picture at exactly the 60x60 the game draws its own icon at.
-
-   `align-items` and `justify-content` are for the initials: the picture is placed by the padding, the words
-   are placed by these. `align-items` alone only settles the cross axis; the column's own axis is
-   `justify-content`, and without it the letters hang from the top whatever the padding says. */
 .shot {
-  padding: 1.1px;
   background: transparent;
   align-items: center;
   justify-content: center;
-  /* Follows the tile, or a square corner is painted over a round one on hover. */
-  border-radius: 9px;
+  border-radius: 8px;
 }
 
-/* Darkens, like vanilla's own option button. */
-.shot:hover { background: rgba(60,64,72,0.1); }
+.shot:hover { background: rgba(60,64,72,0.14); }
 
-/* The tile carries a picture and nothing else, the way the game's own does. The words are on the facing page.
+/* `color` tints a picture; white leaves it alone. */
+.shot-img { color: #ffffff; }
 
-   `color` on an image TINTS it in this engine, and without one here the picture inherits the pad's ink and
-   comes out dark. White is "leave it alone". The square is honest because the mod pads every icon to one
-   before it sends it - a seed vial's own sprite is one to three and would arrive squashed otherwise.
+.shot-tile {
+  width: 100%;
+  height: 100%;
+  justify-content: flex-start;
+  padding: 1px 0 0 0;
+}
 
-   Sized in script with the tile it sits in - see `.tile`. The size written there is the whole box; the
-   sprite is drawn inside it, less `.shot`'s padding. */
-.shot-img {
+.pic {
+  flex: none;
+  width: 66px;
+  height: 66px;
   color: #ffffff;
 }
 
-/* The cross is the letter X, and it is the whole of the tile: the word under it said "ANY" a second time
-   next to a record on the facing sheet that says it in full. Anything outside Latin-1 comes out as a box in
-   the game's font.
-
-   VANILLA'S CROSS IS A 25x25 SPRITE IN 160/160/160. The colour is copied; the size is not measured - a 22px
-   Caveat X stands about 15px tall, so this glyph is smaller than the game's and only an eye can say by how much. */
-.shot-cross {
-  flex: 1;
-  font-family: game-hand;
-  font-size: 22px;
-  color: rgba(60,60,60,0.5);
+/* No picture yet: the initials stand in for it. */
+.pic-mark {
+  flex: none;
+  width: 66px;
+  height: 66px;
+  font-size: 24px;
+  color: #565a61;
   text-align: center;
   align-items: center;
   justify-content: center;
 }
 
-/* A SEED WITHOUT A PICTURE IS INITIALLED, NOT LEFT BLANK.
-   An `<img>` whose `s1://` name is not in the store draws nothing at all, so a strain catalogue that has
-   registered its seeds but not yet dressed them put ten empty grey boxes in the grid - which reads as a broken
-   page rather than as a picture that has not arrived. The pen writes the name's initials instead, in the same
-   faint hand a placeholder is written in.
+.pic-cross {
+  flex: none;
+  width: 66px;
+  height: 66px;
+  padding: 17px;
+  color: #3c3c3c;
+}
 
-   This IS the shot when a seed has no picture, so it is sized in script like any other and needs no `flex`. */
-.shot-mark {
-  font-family: game-hand;
-  font-size: 20px;
-  color: #4f5e88;
+/* Two short lines at most. */
+.shot-name {
+  width: 80px;
+  height: 31px;
+  font-size: 14px;
+  line-height: 15px;
+  color: #3c3c3c;
   text-align: center;
   align-items: center;
-  justify-content: center;
-  white-space: nowrap;
   overflow: hidden;
 }
 
-/* The same on the facing sheet, at the size of the vial it stands in for. */
-.rec-mark {
+/* ---- the same seeds as lines ------------------------------------------------------------------------------ */
+
+.lane {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  flex-direction: row;
+  align-items: center;
+  border: 2.5px solid transparent;
+  border-radius: 10px;
+}
+
+.lane.sel {
+  border-color: #3c3c3c;
+  background: rgba(60,64,72,0.14);
+}
+
+.shot-lane {
+  flex: 1;
+  min-width: 0;
+  height: 45px;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 6px 0 2px;
+}
+
+.thumb {
   flex: none;
-  width: 72px;
-  height: 72px;
-  font-family: game-hand;
-  font-size: 30px;
-  color: #4f5e88;
-  text-align: center;
+  width: 41px;
+  height: 41px;
   align-items: center;
   justify-content: center;
+  border-radius: 8px;
+  background: rgba(60,64,72,0.14);
+}
+
+.pic.small { width: 41px; height: 41px; }
+.pic-mark.small { width: 41px; height: 41px; font-size: 17px; }
+.pic-cross.small { width: 41px; height: 41px; padding: 8px; }
+
+.lane-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 20px;
+  color: #3c3c3c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lane-value {
+  flex: none;
+  font-size: 17px;
+  color: #565a61;
   white-space: nowrap;
 }
 
-.rec-mark.small {
-  width: 56px;
-  height: 56px;
-  font-size: 24px;
-}
+/* ---- star, ring, hide, tick -------------------------------------------------------------------------------- */
 
-/* ---- the star -------------------------------------------------------------------------------------------- */
-
-/* Over the tile's top right corner, and ITS OWN CLICK TARGET - never the tile's. `position: fixed` is measured
-   from the viewport, so this is placed by the tile it sits in rather than by the page.
-
-   THE BOX IS THE TARGET AND THE PADDING IS THE MARK. Fifteen pixels wide with two of padding leaves an eleven
-   pixel star - the size it has always been drawn at - while the pointer still has the full fifteen to hit.
-   Eleven pixels is a mark, not a target, and the button that used to hold the mark is one uGUI box per tile.
-
-   The picture is white; `color` tints it. Its size comes from CSS alone - the HTML width and height attributes
-   never reach the layout, which runs without Unity and cannot read a PNG. */
+/* A target of its own over the tile's corner. The padding is part of the target. */
 .star {
   position: absolute;
   top: 0;
   right: 0;
-  width: 15px;
-  height: 15px;
-  padding: 2px;
-  background: transparent;
-  color: rgba(60,64,72,0.4);
+  width: 25px;
+  height: 25px;
+  padding: 4px;
+  color: rgba(60,64,72,0.45);
 }
 
 .star.on { color: #e0a72c; }
 
-/* The pen's circle around the choice. One per line, five wider than a tile and centred on the first one; the script
-   carries it to the right column and scales it up from nothing - see choose in app.js. */
+.star.lane-star {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+}
+
+/* The pen's circle around the choice, scaled to nothing until something on the line is chosen - see choose. */
 .ring {
   position: absolute;
-  top: -2.5px;
-  left: -2.5px;
-  width: 74px;
-  height: 74px;
+  top: -7px;
+  left: 0;
+  width: 85px;
+  height: 85px;
   color: #2b3c66;
   pointer-events: none;
 }
 
-/*
-  THE TICK BOX, IN THE CORNER THE STAR HAS ON A SEED.
+.ring.small {
+  top: -5px;
+  left: -5px;
+  width: 60px;
+  height: 60px;
+}
 
-  A slot filter is a LIST BEING BUILT, not one choice, so the one thing every tile has to carry is whether this
-  item is on the list. There are no favourites in that mode and no star, so the corner is free.
+.hide {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 20px;
+  height: 20px;
+  font-size: 15px;
+  color: #565a61;
+  background: transparent;
+  text-align: center;
+  align-items: center;
+  justify-content: center;
+}
 
-  TWO BOXES, BOTH ALWAYS DRAWN, AND THAT IS THE WHOLE POINT. The frame never changes; the mark inside it is
-  taken away with `transform: scale(0)` and brought back with `scale(1)`. A transform is the one write this
-  engine answers by repainting the SINGLE box that was written (Sideload/Css/PaintOnlyProperties.cs) - so a
-  click costs no render at all. Every other way of drawing a tick costs the whole page: `display` and any
-  border WIDTH are read by the flex pass, and `color` and `opacity` are inherited and cascade into children,
-  which is why neither is on the paint-only list. On 138 items that is the difference between nothing and a
-  quarter-second freeze per tick.
-*/
+.hide.on { color: #b4443c; }
+
+/* A slot filter's tick. Both boxes are always drawn; `transform` takes the mark away without a rebuild. */
 .tick {
   position: absolute;
   top: 1px;
   right: 1px;
-  width: 15px;
-  height: 15px;
-  border: 1.6px solid #3c3c3c;
-  border-radius: 3px;
-  /* Paler than the tile it stands on, so an EMPTY box still reads as a control rather than as a hole in the
-     drawing. The paper is lit and the ink is not - a hairline alone is gone by nightfall. */
+  width: 17px;
+  height: 17px;
+  border: 1.8px solid #3c3c3c;
+  border-radius: 4px;
   background: #f2f3f5;
   align-items: center;
   justify-content: center;
 }
 
-/* The mark. White in the file and tinted here ONCE - `color` is inherited, so it is on the rebuild path and
-   must never be the thing that changes. Its size comes from CSS alone: the layout runs without Unity and
-   cannot read a PNG, so an image with no width is a box of nothing. */
 .tick-mark {
-  width: 11px;
-  height: 11px;
-  color: #2b3c66;
+  width: 12px;
+  height: 12px;
+  color: #3c3c3c;
 }
-
-/* The opposite corner from the star, and only drawn while the Hidden chip is on. */
-.hide {
-  position: absolute;
-  top: 1px;
-  left: 1px;
-  width: 15px;
-  height: 15px;
-  font-size: 11px;
-  font-weight: 700;
-  color: rgba(60,64,72,0.5);
-  background: transparent;
-  text-align: center;
-  align-items: center;
-}
-
-.hide.on { color: #b4443c; }
 
 .empty {
   padding: 24px 8px;
-  color: #50545c;
+  font-size: 18px;
+  color: #565a61;
   text-align: center;
-  font-weight: 500;
 }
 
-/* ---- the hover label ------------------------------------------------------------------------------------- */
+/* ---- the hover label, slot filter only --------------------------------------------------------------------- */
 
-/*
-  ONE PER LINE OF FIVE, BUILT WITH THE LINE AND NEVER TOUCHED AGAIN.
-
-  A hover writes text and an offset on nodes that are already there - and adds or removes nothing. That is the
-  whole design constraint, and it is #69 written as a rule: the old bubble was CREATED on `mouseenter`, which
-  is a structural change, which rebuilt the page, which destroyed and recreated every tile, which raised
-  `mouseenter` again for the new object under a pointer that had not moved. uGUI raises a click only when the
-  press and the release land on the SAME object, so the tile a player pressed was destroyed several times
-  before they let go and no click was ever raised.
-
-  ONE PER LINE RATHER THAN ONE PER TILE, because the node count is paid for on every render and a catalogue is
-  seven hundred tiles. A line's label is empty and invisible unless the pointer is on that line.
-
-  NOT `position: fixed`, and that was never cosmetic. A fixed box is measured against the viewport, and this
-  page cannot say where a tile is in the viewport: every number it can read is a layout coordinate and the
-  scroll offset is in none of them. The engine also treats a fixed box as modal by nature - it gives it a hit
-  target whether or not anything listens to it, and draws it above everything - so it catches the clicks meant
-  for the tile under it. Absolute inside the line needs no coordinate to be measured at all: the column number
-  says where the tile is, and the line scrolls with the list.
-
-  THE INK IS THE PAD'S OWN. No purple, no translucency: the label is a slip of the same dark ink the rule and
-  the selected tile are drawn in, and it is opaque, because a word read through a picture is a word read twice.
-*/
+/* One per line, built with the line: a hover fills it and never adds or removes a node - see tipNode. Hidden by
+   `display`, because `opacity` does not reach the children's own ink. */
 .tip {
   position: absolute;
-  /* THE LINE'S OWN TOP, AND AS TALL AS A TILE - the height is written in script, because a tile is sized there
-     (see TILE in app.js). The slip is centred in that box, which is what puts the slip's middle,
-     the tile's middle and the arrow on one line. Held six pixels down with no height, the arrow was level with
-     the tile and two thirds of the way down a slip that is thirty pixels tall, which is the "Pfeilspitze nicht
-     richtig positioniert" of #240. */
   top: 0;
   justify-content: center;
   pointer-events: none;
-  /* HIDDEN BY `display`, NOT BY `opacity`, and that is the difference between this and the label it replaces.
-     The old one was a single box with its background and its word on the same element, so `opacity: 0` took
-     the whole thing away. This one has children that carry ink of their own - the body and the arrow - and
-     opacity did NOT reach them: every line drew a black slip and a black diamond over its first tile with
-     nothing hovered. `display: none` is the only hiding that is certain here, and an absolute box costs no
-     layout either way. */
   display: none;
 }
 
-/* NO FADE, because there was never one to see. A class change rebuilds the page rather than repainting a box,
-   and the transition runner is cleared at the top of every rebuild - it is only ever driven from the repaint
-   path a `:hover` rule takes. The declared `transition: opacity` therefore drew nothing and the second class
-   write that existed to start it cost a whole extra rebuild of the page. */
 .tip.up { display: flex; }
 
-/* ONE LINE, NOT TWO: the name and the tier stand side by side on the slip, which is what makes it a label
-   rather than a small card. The default flex direction here is column, so a row has to say so. */
 .tip-body {
-  /* NOT stretched to the tile's height - the box around it is a tile tall now, and a slip that fills it is a
-     panel beside the grid rather than a label. */
   flex: none;
   flex-direction: row;
-  align-items: baseline;
+  align-items: center;
   gap: 7px;
-  padding: 4px 10px;
-  border-radius: 4px;
+  padding: 5px 10px;
+  border-radius: 6px;
   background: #3c3c3c;
   overflow: hidden;
 }
 
-/* Points at the tile. A square turned forty-five degrees, drawn AFTER the body so the half that overlaps it
-   disappears into the same ink - there is no border-triangle trick here, and no z-index to order one with. */
 .tip-arrow {
   position: absolute;
-  /* Level with the middle of the tile AND with the middle of the slip - the two are the same line now, see
-     `.tip`. Written in script because the tile's height is: half the tile, less half the arrow. */
   left: -4px;
   width: 8px;
   height: 8px;
@@ -793,15 +558,13 @@ body {
   transform: rotate(45deg);
 }
 
-/* On the last two columns the label stands to the LEFT of its tile, so the arrow changes sides with it. */
 .tip.flip .tip-arrow { left: auto; right: -4px; }
 
 .tip-name {
   flex: 1;
   min-width: 0;
-  font-family: game-hand;
-  font-size: 18px;
-  color: #e9edf5;
+  font-size: 16px;
+  color: #f4f5f6;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -809,16 +572,13 @@ body {
 
 .tip-tier {
   flex: none;
-  font-size: 12px;
-  letter-spacing: 1px;
-  color: #a9b4cc;
+  font-size: 14px;
+  color: #c4c7cc;
   white-space: nowrap;
-  font-weight: 600;
 }
 
-/* ---- the second sheet: the record -------------------------------------------------------------------------- */
+/* ---- the record on the second sheet ------------------------------------------------------------------------- */
 
-/* The padding is the scroll bar's column, like `.list`'s: the bar is drawn over the content. */
 .sheet {
   flex: 1;
   min-height: 0;
@@ -826,82 +586,48 @@ body {
   overflow: auto;
 }
 
-/*
-  THE RESTING BLOCK IS A CARD ON THE SHEET, not the record with a line written over it.
-
-  With nothing hovered the page answers a different question - what is this field set to - and the answer is
-  boxed so it cannot be read as the record of whatever the pointer last touched.
-*/
-.rec-card {
-  flex: none;
-  padding: 14px 16px;
-  border: 1.4px solid rgba(60,64,72,0.5);
-  border-radius: 9px;
-  background: rgba(60,64,72,0.04);
-}
-
-/* Nothing is planted: the same card drawn as an empty frame. Solid because the engine has no dash - see
-   `.tile.any`. */
-.rec-card.any {
-  border: 1.4px solid rgba(60,64,72,0.5);
-  background: transparent;
-}
-
-/* The line printed over the resting state - what the field is set to, rather than what the pointer is on. */
+/* "Pot 3 is set to", over the record while the pointer is on nothing. */
 .rec-head {
-  font-size: 11px;
-  letter-spacing: 1.4px;
-  color: #50545c;
-  font-weight: 600;
+  flex: none;
+  height: 24px;
+  font-size: 15px;
+  color: #565a61;
+  white-space: nowrap;
 }
 
-/* THE VIAL AND THE NAME START AT THE SAME HEIGHT. Centred, the two were settled against each other rather
-   than against the top of the sheet, so a record with two rows of pills pushed the vial down the page while
-   one with none pulled it up. The record is written from the top down: the picture, then the name beside it. */
 .rec-top {
+  flex: none;
   flex-direction: row;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
 }
 
-/* The resting card is the other reading: one line saying what the field holds, so its picture is settled
-   against the line rather than standing at the top of a block. */
-.rec-top.spaced {
-  align-items: center;
-  gap: 14px;
-  margin-top: 9px;
-}
-
-/* `color` TINTS a picture in this engine, so white is "leave it alone". The mod pads every icon to a square
-   before it sends it, which is why this box can be one - and why it is a SQUARE and not the 36x85 of the mock:
-   a padded picture stretched into an upright box is a stretched vial. */
 .rec-bud {
   flex: none;
-  width: 72px;
-  height: 72px;
+  width: 112px;
+  height: 112px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(60,64,72,0.14);
+}
+
+.rec-img {
+  width: 108px;
+  height: 108px;
   color: #ffffff;
 }
 
-/* Smaller in the resting card, where it shares a line rather than heading a record. NO DESCENDANT SELECTOR -
-   `.rec-top.spaced .rec-bud` does not arrive here; see the note on `.page.right.shut`. */
-.rec-bud.small {
-  width: 56px;
-  height: 56px;
+.rec-cross {
+  width: 58px;
+  height: 58px;
+  color: #3c3c3c;
 }
 
-/* The Any state carries the same frame the Any tile does, with the same letter in it. */
-.rec-any {
-  flex: none;
-  width: 56px;
-  height: 56px;
-  border: 1.6px solid rgba(60,64,72,0.5);
-  border-radius: 9px;
-  font-family: game-hand;
-  font-size: 24px;
-  color: #50545c;
+.rec-mark {
+  font-size: 40px;
+  color: #565a61;
   text-align: center;
-  align-items: center;
-  justify-content: center;
 }
 
 .rec-id {
@@ -910,287 +636,199 @@ body {
 }
 
 .rec-name {
-  font-family: game-hand;
-  font-size: 34px;
-  color: #2b3c66;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* In the resting card the name shares the block with the label above it, and is written smaller. */
-.rec-name.small { font-size: 28px; }
-
-/* A name too long for the column is written smaller before it is cut. */
-.rec-name.long { font-size: 27px; }
-.rec-name.longer { font-size: 22px; }
-
-/* "Any" is not a name a person wrote down - it is the field left blank, so it is the dim hand. */
-.rec-name.dim { color: #4f5e88; }
-
-.rec-sub {
-  font-size: 15px;
-  color: #454951;
-  font-weight: 500;
-}
-
-.rec-star {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: #e0a72c;
-}
-
-/*
-  THE ONE HAND-DRAWN STROKE ON THE SHEET, AND IT IS A PICTURE.
-
-  The design's rule wanders - it is a line someone drew under a heading, not a border. There is no way to say
-  that in CSS and no glyph for it that survives Latin-1, so it is shipped the way `star.png` is: a white PNG of
-  the design's own bezier, tinted by `color`. `width: 100%` stretches 366 pixels of stroke across whatever the
-  sheet turned out to be, which for a wobble is invisible.
-*/
-.rec-rule {
-  flex: none;
-  width: 100%;
-  height: 7px;
-  margin: 10px 0 4px 0;
+  font-size: 30px;
+  line-height: 32px;
   color: #3c3c3c;
 }
 
-/* IN THE NAME'S OWN COLUMN, not under the whole block. As a sibling of the header the pills started at the
-   sheet's left edge while the name started past the vial, so the two read as separate things stacked up the
-   page instead of as one record with the effects written under its name. */
+.rec-name.long { font-size: 25px; line-height: 27px; }
+.rec-name.longer { font-size: 20px; line-height: 22px; }
+
+.rec-sub {
+  margin-top: 3px;
+  font-size: 15px;
+  color: #565a61;
+}
+
 .pill-row {
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 7px;
 }
 
-/* Filled, like a ticked chip: an effect on the record is a fact about the seed, not something to switch. */
 .pill {
   flex: none;
-  height: 19px;
-  padding: 0 10px;
-  border-radius: 12px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 7px;
   background: #3c3c3c;
-  color: #e9eaec;
-  font-size: 13px;
+  color: #f4f5f6;
+  font-size: 16px;
   text-align: center;
   align-items: center;
+  justify-content: center;
   white-space: nowrap;
-  font-weight: 600;
 }
 
-/* The cross this seed came from: two boxed cells and the letter between them. */
-.cross {
+.rec-rule {
+  flex: none;
+  width: 100%;
+  height: 10px;
+  margin: 10px 0 4px 0;
+  color: #3c3c3c;
+}
+
+/* One value to a line, written like the lines on the game's own card. */
+.stat {
+  flex: none;
   flex-direction: row;
   align-items: center;
-  gap: 10px;
-  margin: 6px 0 10px 0;
+  gap: 13px;
+  height: 42px;
 }
 
-/* DARKER THAN THE MOCK'S #b1b6bc, for the reason written out at `.tile.any`: the paper is lit and the ink is
-   not, so a pale outline that reads on a flat mock is simply not there on the board at night. The two boxed
-   cells came out as two slightly lighter patches with no frame at all. */
+.stat.tight { height: 32px; }
+
+.stat-icon {
+  flex: none;
+  width: 25px;
+  height: 25px;
+  color: #3c3c3c;
+}
+
+.stat-icon.tight { width: 21px; height: 21px; }
+
+.stat-k {
+  flex: 1;
+  min-width: 0;
+  font-size: 21px;
+  color: #3c3c3c;
+  white-space: nowrap;
+}
+
+.stat-k.tight { font-size: 18px; }
+
+.stat-v {
+  flex: none;
+  font-size: 22px;
+  color: #3c3c3c;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stat-v.tight { font-size: 18px; }
+
+/* The two parents of a cross. */
+.cross {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 6px 0;
+}
+
 .parent {
   flex: 1;
   min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid rgba(60,64,72,0.45);
-  border-radius: 7px;
-  background: rgba(60,64,72,0.04);
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(60,64,72,0.12);
 }
 
 .parent-k {
-  font-size: 11px;
-  letter-spacing: 1.2px;
-  color: #50545c;
+  font-size: 12px;
+  color: #565a61;
   text-align: center;
   white-space: nowrap;
-  font-weight: 600;
 }
 
 .parent-v {
-  font-family: game-ui;
   font-size: 16px;
-  color: #2b3c66;
+  color: #3c3c3c;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 600;
 }
 
 .cross-x {
   flex: none;
-  width: 14px;
-  font-family: game-hand;
-  font-size: 20px;
-  color: #454951;
-  text-align: center;
+  width: 16px;
+  height: 16px;
+  color: #3c3c3c;
 }
 
-/* The four numbers, in a row of equal cells. */
-.cells {
-  flex-direction: row;
-  align-items: stretch;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-/* See `.parent`: the mock's #c2c6cb is invisible on lit paper. */
-.cell {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 4px;
-  border: 1px solid rgba(60,64,72,0.45);
-  border-radius: 7px;
-  background: rgba(60,64,72,0.06);
-}
-
-.cell-k {
-  font-size: 11px;
-  letter-spacing: 1.2px;
-  color: #50545c;
-  text-align: center;
-  white-space: nowrap;
-  font-weight: 600;
-}
-
-.cell-v {
-  font-family: game-ui;
-  font-size: 20px;
-  color: #2b3c66;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 600;
-}
-
-/* One "LABEL value" line under the record, for everything that is neither a number cell nor a parent. */
+/* What the registering mod says about its seed. */
 .fact {
+  flex: none;
   flex-direction: row;
   align-items: flex-start;
-  gap: 6px;
+  gap: 10px;
   padding: 3px 0;
-  border-bottom: 1px solid rgba(60,64,72,0.2);
 }
 
 .fact-k {
   flex: none;
-  width: 66px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  color: #50545c;
-  padding-top: 2px;
+  font-size: 15px;
+  color: #565a61;
+  white-space: nowrap;
 }
 
 .fact-v {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
-  color: #3c3c3c;
-  font-weight: 500;
-}
-
-/* Fills whatever is left between the record and the dock, so the dock does not float up the sheet when the
-   record is short. */
-.rec-gap {
-  flex: 1;
-  min-height: 0;
-  font-family: game-ui;
   font-size: 15px;
-  color: #4f5e88;
-  text-align: center;
-  align-items: center;
-  justify-content: center;
-  font-weight: 500;
+  color: #3c3c3c;
+  text-align: right;
 }
 
-/* ---- the dock: effect filters ------------------------------------------------------------------------------ */
+.rec-hint {
+  margin-top: 18px;
+  font-size: 18px;
+  color: #565a61;
+  text-align: center;
+}
 
-/*
-  AT THE FOOT OF THE SHEET IN ALL THREE STATES, so it never moves under the pointer.
+/* ---- the effect filter at the foot of the second sheet ------------------------------------------------------ */
 
-  On one page these were a drop-down behind a chip, because a chip per effect ran off the edge of the card as
-  soon as a mod declared more than a handful of tags - which is exactly what a strain catalogue does. With a
-  second page there is room to show the whole list, so it is shown: this is the half of the picker that says
-  what is NOT in the grid, and a filter that has to be opened to be read is a filter that gets forgotten with
-  something still ticked.
-*/
-/* The hairline is what docks it: the record above ends where the rule starts, whatever height it came out. */
 .dock {
   flex: none;
-  padding-top: 12px;
-  border-top: 1px solid rgba(60,64,72,0.34);
-}
-
-.dock-head {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
+  padding-top: 8px;
 }
 
 .dock-name {
-  flex: none;
-  font-family: game-ui;
-  font-size: 14px;
-  color: #3d4f78;
+  font-size: 18px;
+  color: #3c3c3c;
   white-space: nowrap;
-  font-weight: 600;
-}
-
-.dock-fill {
-  flex: 1;
-  min-width: 0;
-  height: 1px;
-  background: rgba(60,64,72,0.34);
-}
-
-.dock-count {
-  flex: none;
-  font-size: 12px;
-  color: #50545c;
-  white-space: nowrap;
-  font-weight: 500;
 }
 
 .dock-rows {
-  gap: 6px;
-  margin-top: 8px;
+  gap: 7px;
+  margin-top: 7px;
 }
 
 .dock-row {
   flex-direction: row;
   align-items: center;
-  gap: 6px;
-  height: 21px;
-  min-height: 21px;
+  gap: 7px;
+  height: 28px;
+  min-height: 28px;
 }
 
 .dchip {
-  flex-shrink: 0;
-  height: 21px;
+  flex: none;
+  height: 28px;
   padding: 0 11px;
-  /* See `.tile.any`: an outline this pale is not there at night. */
-  border: 1.4px solid rgba(60,64,72,0.6);
-  border-radius: 13px;
-  background: transparent;
+  border-radius: 8px;
+  background: rgba(60,64,72,0.12);
   color: #3c3c3c;
-  font-size: 14px;
+  font-size: 16px;
   text-align: center;
   align-items: center;
+  justify-content: center;
   white-space: nowrap;
-  font-weight: 500;
 }
 
-.dchip:hover { background: rgba(60,64,72,0.1); }
-
-.dchip.on {
-  border: 1.2px solid #3c3c3c;
-  background: #3c3c3c;
-  color: #e9eaec;
-}
+.dchip:hover { background: rgba(60,64,72,0.24); }
+.dchip.on { background: #3c3c3c; color: #f4f5f6; }
