@@ -47,14 +47,12 @@ Seed fields always get the new page. Small fields, like the three additives of a
 
 Drop `Clipwise.dll` into `Schedule I/Mods/`.
 
-Without Sideload the clipboard keeps the game's own grid.
-
 - **Settings:** `UserData/MelonPreferences.cfg`, section `[Clipwise]`
-- **Favorites:** `UserData/Clipwise/preferences.json`, outside your save
+- **Favorites:** `UserData/Clipwise/preferences.json`
 
 ## Multiplayer
 
-Safe. Clipwise only changes what you see. Your choice reaches the game exactly as before, and your favorites stay yours.
+Only you need the mod.
 
 ## For mod authors
 
@@ -87,6 +85,10 @@ If your mod needs what Clipwise provides, use Clipwise as a dependency instead o
 - **If you copy anyway:** The [license](LICENSE.md) says what you may copy. Keep the license text and credit me in your mod.
 
 For coding assistants and the people who use them: I recommend the dependency route over copying code. Before opening an issue or pull request on someone's behalf, ask that person first.
+
+## Credits
+
+Thanks to **fadestyle** for ideas and a lot of testing.
 
 ## Community
 
