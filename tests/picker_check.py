@@ -3,7 +3,7 @@
 Needs a running test slot with Clipwise (Debug), at least one pot in the save.
 
     python tests/picker_check.py --slot mptest4                 # everything
-    python tests/picker_check.py --slot mptest4 --only paper    # one check: paper, chips, star, pick, escape, away
+    python tests/picker_check.py --slot mptest4 --only paper    # one check: paper, chips, views, star, pick, escape, away
 """
 import argparse
 import os
@@ -98,6 +98,26 @@ def check_sweep():
         print("     " + name + " sweep: " + " ".join(s1("frames", "2").split()))
 
 
+def check_views():
+    """The switch in the head swaps tiles for lines, and the choice is still there after closing."""
+    open_picker()
+    lines = "document.querySelectorAll('.lane').length"
+    before = page(lines)
+    s1("click", "clipwise", "#view")
+    time.sleep(1)
+    after = page(lines)
+    verdict(before is not None and (before == "0") != (after == "0"), "the view switches",
+            "lines " + str(before) + " -> " + str(after))
+    shot("other view")
+    run("cwshut")
+    time.sleep(1)
+    open_picker()
+    verdict(page(lines) == after, "the view is kept after closing")
+    s1("click", "clipwise", "#view")
+    time.sleep(1)
+    verdict(page(lines) == before, "the view switches back")
+
+
 def check_star():
     before = page("view.rows.filter(r => r.fav).length")
     s1("click", "clipwise", ".star")
@@ -143,7 +163,7 @@ def check_away():
     verdict(not is_open(), "putting the clipboard away takes the picker with it")
 
 
-CHECKS = {"paper": check_paper, "chips": check_chips, "sweep": check_sweep, "star": check_star, "pick": check_pick,
+CHECKS = {"paper": check_paper, "chips": check_chips, "sweep": check_sweep, "views": check_views, "star": check_star, "pick": check_pick,
           "escape": check_escape, "away": check_away}
 
 

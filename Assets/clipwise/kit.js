@@ -33,13 +33,18 @@ function img(cls, src) {
 }
 
 function dchipWidth(label) {
-  return Math.round(letters(label) * 7.5) + 25;
+  return Math.round(letters(label) * 7.8) + 23;
 }
 
 function money(n) {
   const v = Number(n) || 0;
   if (v <= 0) return '';
   return '$' + (Math.round(v * 100) / 100);
+}
+
+function hours(n) {
+  const v = Number(n) || 0;
+  return v > 0 && v < 2000000000 ? v + ' h' : '';
 }
 
 /*
