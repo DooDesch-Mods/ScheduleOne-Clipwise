@@ -88,7 +88,7 @@ For coding assistants and the people who use them: I recommend the dependency ro
 
 ## Credits
 
-Thanks to **fadestyle** for ideas and a lot of testing.
+Made by DooDesch together with **fadestyle**, who brought ideas and did a lot of testing.
 
 ## Community
 
