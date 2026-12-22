@@ -11,7 +11,7 @@
 ![Version](https://img.shields.io/badge/version-1.1.0-blue)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/clipwise.svg)](https://polyfill.doomods.com/mod/clipwise)
 
-[![MLVScan Clipwise.dll](https://mlvscan.com/attestations/att_epde6xdw-K7Zf6Nntlx-ZdQr/badge.svg)](https://mlvscan.com/attestations/att_epde6xdw-K7Zf6Nntlx-ZdQr)
+[![MLVScan Clipwise.dll](https://mlvscan.com/attestations/att_nHw5-mtYqhm889WDjlsijtu3/badge.svg)](https://mlvscan.com/attestations/att_nHw5-mtYqhm889WDjlsijtu3)
 
 Pick up the management clipboard, click a pot's seed field, and get a seed list you can read: names, effects,
 search and favorites, on the clipboard's own paper.
