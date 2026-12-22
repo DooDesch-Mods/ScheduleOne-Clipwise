@@ -51,7 +51,19 @@ namespace Clipwise.UI
         /// </summary>
         private const float RightShare = 1.0f;
 
+        private const string RecordId = "clipwise-record";
+        private const string RecordPrefix = "Clipwise.Assets.record";
+
         private static SurfaceHandle _surface;
+
+        /// <summary>The record on the second sheet: a small page over the big one, so that new words on it do not
+        /// rebuild the list. Null for a slot filter, which has no second sheet.</summary>
+        private static SurfaceHandle _record;
+        private static GameObject _recordHost;
+
+        /// <summary>What the record shows, as the list's page sent it. Kept because the record's page asks for it
+        /// once it is up, which can be after it was sent.</summary>
+        private static string _recordText = "";
         private static GameObject _host;
         private static View _view;
         private static Action<ItemDefinition> _onPick;
@@ -146,6 +158,11 @@ namespace Clipwise.UI
 
         internal static bool IsOpen => _host != null;
 
+        internal static int RowCount => _view != null ? _view.Rows.Count : 0;
+
+        /// <summary>How many records the second sheet has drawn since the game started.</summary>
+        internal static int RecordsShown { get; private set; }
+
         /// <summary>
         /// Show the picker over the clipboard. False means nothing was mounted and the caller must let the vanilla
         /// grid run - never leave the clipboard half-functional because an experiment did not come up.
@@ -210,6 +227,8 @@ namespace Clipwise.UI
                 _host.transform.SetAsLastSibling();
                 _onPaper = PaperSheet.Show(rect, _pageW, !_single);
 
+                if (!_single) MountRecord(rect);
+
                 // Named, because the signature takes designShortSide BEFORE the assembly and swapping them is a
                 // silent mismatch rather than a compile error. Mount always hands a handle back, even when the
                 // host is absent - IsMounted is the question that has an answer.
@@ -222,6 +241,7 @@ namespace Clipwise.UI
                         .OnCall("picker.choose", Choose)
                         .OnCall("picker.sound", name => PickerSounds.Play(name) ? "ok" : "error")
                         .OnCall("picker.fold", Fold)
+                        .OnCall("picker.record", Record)
                         .OnCall("picker.fav", Fav)
                         .OnCall("picker.hide", Hide)
                         .OnCall("picker.state", State)
@@ -617,11 +637,16 @@ namespace Clipwise.UI
 
             try
             {
+                if (_record != null || _recordHost != null) Surfaces.Unmount(RecordId);
+                if (_recordHost != null) UnityEngine.Object.Destroy(_recordHost);
                 if (_surface != null || _host != null) Surfaces.Unmount(SurfaceId);
                 if (_host != null) UnityEngine.Object.Destroy(_host);
             }
             catch (Exception e) { Core.Log.Warning("[Clipwise] surface picker failed to close: " + e.Message); }
 
+            _record = null;
+            _recordHost = null;
+            _recordText = "";
             _surface = null;
             _host = null;
             _view = null;
@@ -639,6 +664,48 @@ namespace Clipwise.UI
                 return "error";
             }
             PaperSheet.Fold(width);
+            _record?.Emit("record.fold", open);
+            return "ok";
+        }
+
+        /// <summary>
+        /// Lay the record's page over the second sheet. After the list's page in the hierarchy, so it is drawn on top.
+        /// </summary>
+        private static void MountRecord(RectTransform spread)
+        {
+            _recordText = "";
+            _recordHost = new GameObject("CW_Record");
+            var rect = _recordHost.AddComponent<RectTransform>();
+            rect.SetParent(spread.parent, false);
+            rect.anchorMin = spread.anchorMin;
+            rect.anchorMax = spread.anchorMax;
+            rect.pivot = spread.pivot;
+            rect.localRotation = spread.localRotation;
+            rect.localScale = spread.localScale;
+            rect.sizeDelta = new Vector2(_pageRW, _pageH);
+            rect.anchoredPosition3D = spread.anchoredPosition3D + new Vector3((_spreadW - _pageRW) * 0.5f, 0f, 0f);
+            _recordHost.transform.SetAsLastSibling();
+
+            _record = Surfaces.Mount(rect, RecordId, RecordPrefix,
+                                     designShortSide: Mathf.Min(_pageRW, _pageH),
+                                     hostAssembly: typeof(SurfacePicker).Assembly);
+            _record.OnCall("record.get", _ => _recordText);
+
+            if (!Surfaces.IsMounted(RecordId))
+                Core.Log.Error("Clipwise: the record's page did not mount, so the second sheet stays empty.");
+        }
+
+        /// <summary>The list's page saying what the record shows: the item id, a line break, and the rest as JSON.</summary>
+        private static string Record(string text)
+        {
+            if (_record == null || string.IsNullOrEmpty(text)) return "error";
+
+            int end = text.IndexOf('\n');
+            if (end > 0) SurfaceIcons.SupplyRecord(_record, _view, text.Substring(0, end));
+
+            _recordText = text;
+            _record.Emit("record.show", text);
+            RecordsShown++;
             return "ok";
         }
 
