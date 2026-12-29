@@ -2,6 +2,8 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/clipwise](https://support.doodesch.de/clipwise).
 
+> 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [Nexus Mods](https://www.nexusmods.com/schedule1/mods/3504) or [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-Clipwise/releases/latest).
+
 📖 **API documentation:** [docs.doodesch.de/mods/clipwise/api/](https://docs.doodesch.de/mods/clipwise/api/)
 
 Pick up the management clipboard, click a pot's seed field, and get a seed list you can read: names, effects,
